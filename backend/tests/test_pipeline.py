@@ -1,0 +1,150 @@
+"""Testovi pipelinea na generiranim računima.  Pokretanje: pytest (iz mape backend)."""
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app.pipeline.deskew import _rotate, detect_skew
+from app.pipeline.extract import process_pdf
+from app.pipeline.grouping import group_words
+from app.pipeline.models import Word
+from tests.make_samples import make_scanned_pdf, make_text_pdf
+
+
+@pytest.fixture(scope="session")
+def samples(tmp_path_factory) -> Path:
+    d = tmp_path_factory.mktemp("samples")
+    make_text_pdf(d / "racun_tekst.pdf")
+    make_scanned_pdf(d / "racun_tekst.pdf", d / "racun_sken.pdf", angle=2.5)
+    return d
+
+
+def _texts(pages):
+    return [b.text for p in pages for b in p.blocks]
+
+
+def test_grouping_splits_columns_and_merges_address():
+    h = 10
+    words = [
+        # adresa u dva retka -> jedan blok
+        Word("Ulica", 0, 0, 40, h), Word("1", 45, 0, 50, h),
+        Word("Zagreb", 0, 13, 50, 13 + h),
+        # dva iznosa u istom retku, daleko -> dva bloka
+        Word("12,00", 300, 0, 340, h), Word("15,00", 400, 0, 440, h),
+        # broj ispod broja -> ne spaja se
+        Word("13,00", 300, 13, 340, 13 + h),
+    ]
+    texts = sorted(b.text for b in group_words(words, 1000, 1000))
+    assert texts == sorted(["Ulica 1\nZagreb", "12,00", "15,00", "13,00"])
+
+
+def test_detect_skew_recovers_angle(samples):
+    img = np.full((1400, 1000), 255, np.uint8)
+    for y in range(100, 1300, 40):
+        cv2.putText(img, "Lorem ipsum dolor sit amet 123,45", (60, y), cv2.FONT_HERSHEY_SIMPLEX, 1, 0, 2)
+    skewed = _rotate(img, -3.0)
+    assert detect_skew(skewed) == pytest.approx(3.0, abs=0.2)
+
+
+def test_text_pdf(samples, tmp_path):
+    pages = process_pdf(samples / "racun_tekst.pdf", tmp_path)
+    assert pages[0].source == "text"
+    texts = _texts(pages)
+    address = [t for t in texts if "Ulica Žrtava fašizma 12" in t]
+    assert address and "10000 Zagreb" in address[0]
+    assert "156,00 EUR" in texts
+    assert "42,00" in texts and "77,80" in texts
+
+
+def test_scanned_pdf(samples, tmp_path):
+    pages = process_pdf(samples / "racun_sken.pdf", tmp_path)
+    p = pages[0]
+    assert p.source == "ocr"
+    assert abs(p.rotation - 2.5) < 0.5 or abs(p.rotation + 2.5) < 0.5
+    joined = "\n".join(_texts(pages))
+    for expected in ["2026-0458", "156,00", "12345678901", "HR1210010051863000160"]:
+        assert expected in joined, f"'{expected}' nije pronađen u OCR-u"
+    assert (tmp_path / "page-0.jpg").is_file()
+
+
+def test_api_upload(samples, tmp_path, monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main, "DOCS_DIR", tmp_path / "docs")
+    client = TestClient(main.app)
+    with open(samples / "racun_tekst.pdf", "rb") as f:
+        r = client.post("/api/documents", files={"file": ("racun.pdf", f, "application/pdf")})
+    assert r.status_code == 200, r.text
+    doc = r.json()
+    assert doc["pages"][0]["blocks"]
+    img = client.get(doc["pages"][0]["image_url"])
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+    assert client.post("/api/documents", files={"file": ("x.pdf", b"nije pdf", "application/pdf")}).status_code == 400
+
+
+def test_fix_number():
+    from app.pipeline.cleanup import fix_number
+    assert fix_number("9.425,B4") == "9.425,84"
+    assert fix_number("30|.601,33") == "30.601,33"
+    assert fix_number("1O.00") == "10.00"
+    assert fix_number("Gross") == "Gross"      # riječi se ne diraju
+    assert fix_number("HR00") == "HR00"        # premalo znamenki u omjeru
+    assert fix_number("2026-0458") == "2026-0458"
+    assert fix_number("B40178") == "B40178"    # lot ostaje kakav je
+    assert fix_number("B1") == "B1"
+
+
+def test_remove_table_lines_keeps_text():
+    from app.pipeline.cleanup import remove_table_lines
+    img = np.full((800, 800), 255, np.uint8)
+    cv2.putText(img, "12345", (100, 400), cv2.FONT_HERSHEY_SIMPLEX, 2, 0, 4)
+    cv2.line(img, (0, 200), (799, 200), 0, 3)      # vodoravna crta
+    cv2.line(img, (600, 0), (600, 799), 0, 3)      # okomita crta
+    out = remove_table_lines(img)
+    assert out[200, 50] == 255 and out[100, 600] == 255          # crte nestale
+    assert (out[340:410, 100:300] < 128).sum() > 500              # tekst ostao
+
+
+def test_api_reprocess_with_settings(samples, tmp_path, monkeypatch):
+    import json
+    import app.main as main
+    monkeypatch.setattr(main, "DOCS_DIR", tmp_path / "docs")
+    client = TestClient(main.app)
+    with open(samples / "racun_sken.pdf", "rb") as f:
+        r = client.post("/api/documents", files={"file": ("sken.pdf", f, "application/pdf")},
+                        data={"settings": json.dumps({"psm": 6, "dpi": 200})})
+    assert r.status_code == 200, r.text
+    doc = r.json()
+    assert doc["settings"]["psm"] == 6 and doc["settings"]["dpi"] == 200
+    r2 = client.post(f"/api/documents/{doc['id']}/reprocess", json={"min_conf": 95, "remove_lines": False})
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["settings"]["min_conf"] == 95
+    assert all(b["conf"] >= 95 for b in r2.json()["pages"][0]["blocks"])  # slabije riječi odbačene
+    assert client.post(f"/api/documents/{doc['id']}/reprocess", json={"psm": 99}).status_code == 422
+
+
+def test_templates_and_items_api(samples, tmp_path, monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main, "DOCS_DIR", tmp_path / "docs")
+    monkeypatch.setattr(main, "TEMPLATES_DIR", tmp_path / "templates")
+    client = TestClient(main.app)
+    assert client.get("/api/templates").json() == []
+    tpl = {"supplier": "Instrumentation Laboratory", "anchor_field": "sifra",
+           "anchor": {"bbox": [0.1, 0.4, 0.2, 0.41], "shape": "999999999", "text": "066701267"},
+           "fields": {"sifra": [[0, 0, 0.1, 0.01]], "opis": [[0.2, 0, 0.5, 0.02]]}}
+    created = client.post("/api/templates", json=tpl).json()
+    assert created["id"] and client.get("/api/templates").json()[0]["supplier"] == "Instrumentation Laboratory"
+    tpl["fields"]["iznos"] = [[0.7, 0, 0.8, 0.01]]
+    assert "iznos" in client.put(f"/api/templates/{created['id']}", json=tpl).json()["fields"]
+    assert client.post("/api/templates", json={**tpl, "supplier": ""}).status_code == 422
+
+    with open(samples / "racun_tekst.pdf", "rb") as f:
+        doc = client.post("/api/documents", files={"file": ("r.pdf", f, "application/pdf")}).json()
+    assert doc["pages"][0]["words"][0]["bbox"]
+    assert client.get(f"/api/documents/{doc['id']}/items").json()["items"] == []
+    payload = {"template_id": created["id"], "items": [{"values": {"sifra": "066701267"}}], "cursor": None}
+    client.put(f"/api/documents/{doc['id']}/items", json=payload)
+    assert client.get(f"/api/documents/{doc['id']}/items").json() == payload
+    client.delete(f"/api/templates/{created['id']}")
+    assert client.get("/api/templates").json() == []

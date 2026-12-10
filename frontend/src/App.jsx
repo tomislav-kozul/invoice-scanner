@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react'
+import { getDocument, reprocess, uploadPdf } from './api.js'
+import PageView from './PageView.jsx'
+import SettingsPanel, { DEFAULT_SETTINGS } from './SettingsPanel.jsx'
+import ItemPanel, { PickHint } from './items/ItemPanel.jsx'
+import ItemsList from './items/ItemsList.jsx'
+import useItems from './items/useItems.js'
+import { FIELD_BY_KEY } from './items/fields.js'
+
+function loadSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('ocrSettings') || '{}') }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+// Moderni Clipboard API radi samo na localhostu ili https-u. Kad se aplikacija
+// otvara s drugog računala (http://192.168...), koristi se stariji način.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return
+  } catch { /* probaj stari način */ }
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  const ok = document.execCommand('copy')
+  ta.remove()
+  if (!ok) throw new Error('copy failed')
+}
+
+export default function App() {
+  const [doc, setDoc] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [toast, setToast] = useState(null)
+  const [settings, setSettings] = useState(loadSettings)
+
+  // postavke se pamte u pregledniku
+  useEffect(() => localStorage.setItem('ocrSettings', JSON.stringify(settings)), [settings])
+
+  // adresa ?doc=<id> otvara već obrađeni dokument (npr. nakon osvježavanja stranice)
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('doc')
+    if (id) run(() => getDocument(id))
+  }, [])
+
+  async function run(action) {
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await action()
+      setDoc(result)
+      window.history.replaceState(null, '', `?doc=${result.id}`)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function onFile(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setDoc(null)
+    await run(() => uploadPdf(file, settings))
+    e.target.value = ''
+  }
+
+  const onReprocess = () => run(() => reprocess(doc.id, settings))
+
+  function notify(msg) {
+    setToast(msg)
+    clearTimeout(window.__toastTimer)
+    window.__toastTimer = setTimeout(() => setToast(null), 2500)
+  }
+
+  const w = useItems(doc, notify)
+
+  // klik na okvir bloka: u mapiranju/ispravljanju/odabiru sidra ide u stavke, inače kopira tekst
+  function onBlockClick(pageIndex, block) {
+    if (!w.handleRegion(pageIndex, block.bbox)) copyBlock(block)
+  }
+
+  // okviri polja koji se crtaju preko stranice (mapiranje ili pregled stavke)
+  function overlaysFor(pageIndex) {
+    let regions = null
+    let anchorField = null
+    if (w.mode === 'map' && w.draft.page === pageIndex) {
+      regions = w.draft.regions
+      anchorField = w.draft.anchorField
+    } else if (w.mode === 'review' && w.proposal?.page === pageIndex) {
+      regions = w.proposal.regions
+      anchorField = w.template?.anchor_field
+    }
+    if (!regions) return []
+    const out = []
+    for (const [key, list] of Object.entries(regions)) {
+      list.forEach((bbox, i) => {
+        const isAnchor = key === anchorField && i === 0
+        out.push({
+          bbox, color: FIELD_BY_KEY[key].color,
+          label: FIELD_BY_KEY[key].label + (isAnchor ? ' ⚓' : ''),
+          id: isAnchor && w.mode === 'review' ? 'proposal-anchor' : undefined,
+        })
+      })
+    }
+    return out
+  }
+
+  const marksFor = (pageIndex) =>
+    w.items.filter((it) => it.page === pageIndex).map((it) => ({ bbox: it.anchor.bbox, text: it.values.opis || '' }))
+
+  const busyWithItems = w.mode !== 'view'
+
+  async function copyBlock(block) {
+    try {
+      await copyText(block.text)
+      setToast(`Kopirano: ${block.text.replace(/\n/g, ' ↵ ')}`)
+    } catch {
+      setToast('Kopiranje nije uspjelo (preglednik ne dopušta pristup međuspremniku)')
+    }
+    clearTimeout(window.__toastTimer)
+    window.__toastTimer = setTimeout(() => setToast(null), 2500)
+  }
+
+  return (
+    <div className="app">
+      <ItemsList w={w} />
+      <main>
+      <header>
+        <h1>Invoice Scanner</h1>
+        <label className="upload">
+          {loading ? 'Obrađujem…' : 'Učitaj PDF račun'}
+          <input type="file" accept="application/pdf" onChange={onFile} disabled={loading} />
+        </label>
+        {doc && (
+          <span className="meta">
+            {doc.filename} · {doc.pages.length} str. ·{' '}
+            {doc.pages.reduce((n, p) => n + p.blocks.length, 0)} blokova · obrada {doc.seconds}s
+          </span>
+        )}
+      </header>
+
+      <SettingsPanel settings={settings} onChange={setSettings} onReprocess={onReprocess}
+        canReprocess={!!doc} busy={loading} />
+
+      {error && <div className="error">{error}</div>}
+      {loading && <div className="info">Obrađujem… skeniranje traje nekoliko sekundi po stranici.</div>}
+      {!doc && !loading && !error && (
+        <div className="info">Učitaj PDF. Klik na obojeni okvir kopira njegov tekst.</div>
+      )}
+
+      {w.mode === 'pick' && <div className="sticky-hint"><PickHint w={w} /></div>}
+      {doc?.pages.map((page) => (
+        <PageView key={page.index} page={page} onBlockClick={onBlockClick}
+          overlays={overlaysFor(page.index)} marks={marksFor(page.index)} dimBlocks={busyWithItems}
+          drawMode={w.drawMode} onDraw={(pi, bbox) => w.handleRegion(pi, bbox)} />
+      ))}
+      </main>
+      <ItemPanel w={w} hasDoc={!!doc} />
+
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  )
+}

@@ -1,0 +1,200 @@
+"""FastAPI aplikacija: upload PDF-a, obrada i posluživanje rezultata."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from pydantic import BaseModel, Field, ValidationError
+
+from .pipeline.extract import process_pdf
+from .pipeline.settings import OcrSettings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parents[2] / "data"))
+DOCS_DIR = DATA_DIR / "documents"
+TEMPLATES_DIR = DATA_DIR / "templates"
+FRONTEND_DIR = Path(os.getenv("FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+MAX_UPLOAD_MB = 50
+
+app = FastAPI(title="Invoice Scanner")
+
+
+def _doc_dir(doc_id: str) -> Path:
+    try:
+        uuid.UUID(doc_id)
+    except ValueError:
+        raise HTTPException(404, "Dokument ne postoji")
+    d = DOCS_DIR / doc_id
+    if not d.is_dir():
+        raise HTTPException(404, "Dokument ne postoji")
+    return d
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+
+
+async def _process(doc_dir: Path, filename: str, settings: OcrSettings) -> dict:
+    """Obradi original.pdf iz mape dokumenta i spremi result.json."""
+    started = time.perf_counter()
+    try:
+        pages = await run_in_threadpool(process_pdf, doc_dir / "original.pdf", doc_dir, settings)
+    except Exception as e:  # noqa: BLE001
+        logging.exception("Obrada nije uspjela")
+        raise HTTPException(422, f"Obrada PDF-a nije uspjela: {e}")
+
+    doc_id = doc_dir.name
+    version = int(time.time() * 1000)  # da preglednik ne prikaže staru sliku iz cachea
+    result = {
+        "id": doc_id,
+        "filename": filename,
+        "settings": settings.model_dump(),
+        "seconds": round(time.perf_counter() - started, 1),
+        "pages": [
+            {**p.to_dict(), "image_url": f"/api/documents/{doc_id}/pages/{p.index}/image?v={version}"}
+            for p in pages
+        ],
+    }
+    (doc_dir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
+def _parse_settings(raw: str | None) -> OcrSettings:
+    try:
+        return OcrSettings.model_validate_json(raw) if raw else OcrSettings()
+    except ValidationError as e:
+        raise HTTPException(400, f"Neispravne postavke: {e}")
+
+
+@app.get("/api/settings/defaults")
+def default_settings():
+    return OcrSettings().model_dump()
+
+
+@app.post("/api/documents")
+async def upload_document(file: UploadFile, settings: str | None = Form(None)):
+    ocr_settings = _parse_settings(settings)
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"Datoteka je veća od {MAX_UPLOAD_MB} MB")
+    if not data.startswith(b"%PDF"):
+        raise HTTPException(400, "Datoteka nije PDF")
+
+    doc_id = str(uuid.uuid4())
+    doc_dir = DOCS_DIR / doc_id
+    doc_dir.mkdir(parents=True)
+    (doc_dir / "original.pdf").write_bytes(data)
+    return await _process(doc_dir, file.filename or "dokument.pdf", ocr_settings)
+
+
+@app.post("/api/documents/{doc_id}/reprocess")
+async def reprocess_document(doc_id: str, settings: OcrSettings):
+    """Ponovno obradi već učitani PDF s drugim postavkama (bez ponovnog uploada)."""
+    doc_dir = _doc_dir(doc_id)
+    previous = json.loads((doc_dir / "result.json").read_text(encoding="utf-8"))
+    return await _process(doc_dir, previous.get("filename", "dokument.pdf"), settings)
+
+
+# ---------------------------------------------------------------------------
+# Predlošci stavki (po dobavljaču)
+# ---------------------------------------------------------------------------
+
+class Template(BaseModel):
+    supplier: str = Field(min_length=1)       # naziv dobavljača
+    name: str = ""                            # opcionalni opis predloška
+    anchor_field: str                         # polje po kojem se traži početak stavke (npr. šifra)
+    # sidro: bbox riječi-sidra u izvornoj stavci (normalizirano) i "oblik" teksta (9 = znamenka, A = slovo)
+    anchor: dict
+    # za svako polje popis okvira RELATIVNO na gornji lijevi kut sidra: [dx0, dy0, dx1, dy1]
+    fields: dict[str, list[list[float]]]
+
+
+def _template_path(template_id: str) -> Path:
+    try:
+        uuid.UUID(template_id)
+    except ValueError:
+        raise HTTPException(404, "Predložak ne postoji")
+    return TEMPLATES_DIR / f"{template_id}.json"
+
+
+@app.get("/api/templates")
+def list_templates():
+    if not TEMPLATES_DIR.is_dir():
+        return []
+    items = [json.loads(p.read_text(encoding="utf-8")) for p in TEMPLATES_DIR.glob("*.json")]
+    return sorted(items, key=lambda t: (t["supplier"].lower(), t.get("created", 0)))
+
+
+@app.post("/api/templates")
+def create_template(tpl: Template):
+    TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
+    data = {"id": str(uuid.uuid4()), "created": int(time.time()), **tpl.model_dump()}
+    _template_path(data["id"]).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data
+
+
+@app.put("/api/templates/{template_id}")
+def update_template(template_id: str, tpl: Template):
+    path = _template_path(template_id)
+    if not path.is_file():
+        raise HTTPException(404, "Predložak ne postoji")
+    old = json.loads(path.read_text(encoding="utf-8"))
+    data = {"id": template_id, "created": old.get("created"), "updated": int(time.time()), **tpl.model_dump()}
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return data
+
+
+@app.delete("/api/templates/{template_id}")
+def delete_template(template_id: str):
+    path = _template_path(template_id)
+    if path.is_file():
+        path.unlink()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Stavke dodane na dokumentu (da se ne izgube kod osvježavanja stranice)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/documents/{doc_id}/items")
+def get_items(doc_id: str):
+    path = _doc_dir(doc_id) / "items.json"
+    if not path.is_file():
+        return {"template_id": None, "items": [], "cursor": None}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@app.put("/api/documents/{doc_id}/items")
+def save_items(doc_id: str, payload: dict):
+    path = _doc_dir(doc_id) / "items.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"ok": True}
+
+
+@app.get("/api/documents/{doc_id}")
+def get_document(doc_id: str):
+    return json.loads((_doc_dir(doc_id) / "result.json").read_text(encoding="utf-8"))
+
+
+@app.get("/api/documents/{doc_id}/pages/{index}/image")
+def get_page_image(doc_id: str, index: int):
+    path = _doc_dir(doc_id) / f"page-{index}.jpg"
+    if not path.is_file():
+        raise HTTPException(404, "Stranica ne postoji")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+# Izgrađeni frontend (u Dockeru) poslužuje se s iste adrese.
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
