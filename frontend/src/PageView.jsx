@@ -11,9 +11,10 @@ const pos = ([x0, y0, x1, y1]) => ({
 /**
  * overlays: [{ bbox, color, label, id? }]  okviri polja (mapiranje ili pregled stavke)
  * marks:    [{ bbox, text }]               oznake već dodanih stavki (kvačica uz sidro)
+ * done:     [bbox]                         područja već dodanih stavki (blago zeleno)
  * drawMode: korisnik povlači vlastiti okvir mišem -> onDraw(pageIndex, bbox)
  */
-export default function PageView({ page, onBlockClick, overlays = [], marks = [], dimBlocks, drawMode, onDraw }) {
+export default function PageView({ page, onBlockClick, overlays = [], marks = [], done = [], dimBlocks, drawMode, onDraw }) {
   const canvasRef = useRef(null)
   const [drag, setDrag] = useState(null)
 
@@ -46,6 +47,10 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
             />
           )
         })}
+
+        {done.map((bbox, i) => (
+          <div key={`d${i}`} className="done-area" style={pos(bbox)} />
+        ))}
 
         {marks.map((m, i) => (
           <div key={`m${i}`} className="done-mark" style={pos(m.bbox)} title={m.text}>✓</div>

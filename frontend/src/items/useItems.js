@@ -1,7 +1,7 @@
 // Stanje i logika mapiranja stavki: predlošci, mapiranje, pregled stavke, popis dodanih stavki.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../api.js'
-import { DEFAULT_ANCHOR, FIELD_BY_KEY } from './fields.js'
+import { DEFAULT_ANCHOR, FIELD_BY_KEY, fieldType } from './fields.js'
 import {
   anchorWordInRegion, applyTemplate, buildTemplate, findFirstAnchor, findNextAnchor,
   pageWords, templateFromProposal, textInRegions,
@@ -127,10 +127,10 @@ export default function useItems(doc, notify) {
     setDraft((d) => ({ ...d, regions: { ...d.regions, [field]: [] } }))
   }
 
-  async function saveTemplate(supplier, name) {
+  async function saveTemplate(supplier, name, types) {
     if (!supplier.trim()) return setNotice('Upiši naziv dobavljača.')
     if (draft.page === null) return setNotice('Najprije označi polja stavke na dokumentu.')
-    const { template: tpl, error } = buildTemplate(doc, draft, supplier, name)
+    const { template: tpl, error } = buildTemplate(doc, draft, supplier, name, types)
     if (error) return setNotice(error)
     try {
       if (editingTemplateId) {
@@ -168,10 +168,14 @@ export default function useItems(doc, notify) {
     if (!Object.keys(fields).length) return
     setReading(true)
     try {
-      const { values } = await api.readFields(doc.id, p.page, fields)
-      if (!values) return
+      const types = Object.fromEntries(Object.keys(fields).map((k) => [k, fieldType(template, k)]))
+      const res = await api.readFields(doc.id, p.page, fields, types)
+      const values = Object.fromEntries(Object.entries(res.fields).map(([k, f]) => [k, f.value]))
+      // što je OCR stvarno pročitao, da se u pregledu vidi kad je rezultat sveden na tip polja
+      const ocr = Object.fromEntries(Object.entries(res.fields).map(([k, f]) => [k, { raw: f.raw, status: f.status }]))
       // samo ako je u međuvremenu ostala ista stavka otvorena
-      setProposal((cur) => (cur && cur.anchor.bbox === p.anchor.bbox ? { ...cur, values: { ...cur.values, ...values } } : cur))
+      setProposal((cur) => (cur && cur.anchor.bbox === p.anchor.bbox
+        ? { ...cur, values: { ...cur.values, ...values }, ocr: { ...(cur.ocr || {}), ...ocr } } : cur))
     } catch (e) {
       notify(e.message)
     } finally {
@@ -241,11 +245,12 @@ export default function useItems(doc, notify) {
   }
 
   function setValue(field, value) {
-    setProposal((p) => ({ ...p, values: { ...p.values, [field]: value } }))
+    // ručno upisano: upozorenje o OCR-u više ne vrijedi
+    setProposal((p) => ({ ...p, values: { ...p.values, [field]: value }, ocr: { ...(p.ocr || {}), [field]: null } }))
   }
 
   function clearProposalField(field) {
-    setProposal((p) => ({ ...p, regions: { ...p.regions, [field]: [] }, values: { ...p.values, [field]: '' } }))
+    setProposal((p) => ({ ...p, regions: { ...p.regions, [field]: [] }, values: { ...p.values, [field]: '' }, ocr: { ...(p.ocr || {}), [field]: null } }))
   }
 
   async function updateTemplate() {

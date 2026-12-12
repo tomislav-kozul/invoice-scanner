@@ -1,6 +1,6 @@
 // Desni panel: odabir predloška, mapiranje stavke, pregled stavke prije dodavanja.
-import { useState } from 'react'
-import { FIELDS, FIELD_BY_KEY } from './fields.js'
+import { useEffect, useState } from 'react'
+import { FIELDS, FIELD_BY_KEY, FIELD_TYPES, fieldType } from './fields.js'
 
 function FieldRow({ field, active, onSelect, children }) {
   return (
@@ -21,10 +21,61 @@ function DrawToggle({ w }) {
   )
 }
 
+/** Popis dopuštenih vrijednosti polja: svaka u svom retku, prva je zadana. */
+function OptionsEditor({ options, onChange }) {
+  const [text, setText] = useState('')
+  const add = () => {
+    const v = text.trim()
+    if (v && !options.includes(v)) onChange([...options, v])
+    setText('')
+  }
+  const makeDefault = (i) => onChange([options[i], ...options.filter((_, j) => j !== i)])
+  return (
+    <div className="options-editor">
+      <div className="options-title">Dopuštene vrijednosti (od pročitanog se uzme najsličnija):</div>
+      {options.length === 0 && <div className="options-empty">Još nema vrijednosti. Upiši prvu ispod (npr. B1).</div>}
+      {options.map((o, i) => (
+        <div key={o} className="option-row">
+          <span className="option-value">{o}</span>
+          {i === 0
+            ? <span className="option-default" title="Ova se uzme ako se ništa ne pročita">zadana</span>
+            : <button type="button" className="link" onClick={() => makeDefault(i)}>postavi kao zadanu</button>}
+          <button type="button" className="link option-del" title="Ukloni vrijednost"
+            onClick={() => onChange(options.filter((_, j) => j !== i))}>✕</button>
+        </div>
+      ))}
+      <div className="option-add">
+        <input value={text} placeholder="nova vrijednost, npr. B1" onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+        <button type="button" onClick={add} disabled={!text.trim()}>+ Dodaj</button>
+      </div>
+    </div>
+  )
+}
+
+/** Odabir tipa polja (i dopuštenih vrijednosti za popis) kod mapiranja predloška. */
+function TypePicker({ value, onChange }) {
+  const stop = (e) => e.stopPropagation()
+  return (
+    <div className="type-picker" onClick={stop}>
+      <label className="type-select">Tip polja:
+        <select value={value.type} onChange={(e) => onChange({ ...value, type: e.target.value })}
+          title="Što polje sadrži. Pročitani tekst se svede na taj tip (npr. broj: 2n postaje 2).">
+          {FIELD_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </select>
+      </label>
+      {value.type === 'list' && (
+        <OptionsEditor options={value.options} onChange={(options) => onChange({ ...value, options })} />
+      )}
+    </div>
+  )
+}
+
 function MappingForm({ w }) {
   const editing = w.editingTemplateId ? w.templates.find((t) => t.id === w.editingTemplateId) : null
   const [supplier, setSupplier] = useState(editing?.supplier || '')
   const [name, setName] = useState(editing?.name || '')
+  const [types, setTypes] = useState(() => Object.fromEntries(FIELDS.map((f) => [f.key, fieldType(editing, f.key)])))
   const suppliers = [...new Set(w.templates.map((t) => t.supplier))]
 
   return (
@@ -54,6 +105,9 @@ function MappingForm({ w }) {
                 <button type="button" className="link" onClick={(e) => { e.stopPropagation(); w.clearDraftField(f.key) }}>očisti</button>
               </span>
             )}
+            {regs.length > 0 && w.draft.anchorField !== f.key && (
+              <TypePicker value={types[f.key]} onChange={(t) => setTypes((all) => ({ ...all, [f.key]: t }))} />
+            )}
           </FieldRow>
         )
       })}
@@ -67,7 +121,7 @@ function MappingForm({ w }) {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="npr. standardni račun" />
       </label>
       <div className="row">
-        <button type="button" className="primary" onClick={() => w.saveTemplate(supplier, name)}>Spremi predložak</button>
+        <button type="button" className="primary" onClick={() => w.saveTemplate(supplier, name, savedTypes(types, w.draft))}>Spremi predložak</button>
         <button type="button" onClick={w.resetWork}>Odustani</button>
       </div>
       {editing && (
@@ -77,6 +131,22 @@ function MappingForm({ w }) {
       )}
     </div>
   )
+}
+
+/** U predložak se spremaju tipovi samo označenih polja (sidro je uvijek tekst). */
+function savedTypes(types, draft) {
+  return Object.fromEntries(Object.entries(types)
+    .filter(([k]) => (draft.regions[k] || []).length && k !== draft.anchorField)
+    .map(([k, t]) => [k, t.type === 'list' ? t : { type: t.type }]))
+}
+
+/** Ispod polja u pregledu: što je OCR stvarno pročitao, kad se razlikuje od upisane vrijednosti. */
+function OcrNote({ ocr }) {
+  if (!ocr || ocr.status === 'ok') return null
+  const raw = ocr.raw ? `„${ocr.raw}“` : '(ništa)'
+  return ocr.status === 'doubt'
+    ? <div className="ocr-note doubt">⚠ Pročitano {raw}. Provjeri!</div>
+    : <div className="ocr-note">pročitano {raw}</div>
 }
 
 /** Uputa kod odabira sidra: točno koji element treba kliknuti. */
@@ -105,6 +175,7 @@ function ReviewForm({ w }) {
       </p>
       {keys.map((k) => {
         const f = FIELD_BY_KEY[k]
+        const ocr = p.ocr?.[k]
         return (
           <FieldRow key={k} field={f} active={w.correcting && w.activeField === k}
             onSelect={() => w.correcting && w.setActiveField(k)}>
@@ -112,7 +183,9 @@ function ReviewForm({ w }) {
               <button type="button" className="link" onClick={(e) => { e.stopPropagation(); w.clearProposalField(k) }}>očisti</button>
             )}
             <input className="field-input" value={p.values[k] || ''} onChange={(e) => w.setValue(k, e.target.value)}
-              onClick={(e) => e.stopPropagation()} style={{ borderColor: f.color }} />
+              onClick={(e) => e.stopPropagation()}
+              style={{ borderColor: ocr?.status === 'doubt' ? '#d00' : f.color }} />
+            <OcrNote ocr={ocr} />
           </FieldRow>
         )
       })}
@@ -126,20 +199,49 @@ function ReviewForm({ w }) {
           )}
         </div>
       )}
-      <div className="row">
-        <button type="button" className="primary" onClick={w.confirmItem} disabled={w.reading}>{w.editingId ? 'Spremi izmjene' : 'Dodaj'}</button>
+      <button type="button" className="primary big-btn" onClick={w.confirmItem} disabled={w.reading}>
+        {w.editingId ? 'Spremi izmjene' : 'Dodaj'} <kbd>Enter</kbd>
+      </button>
+      <div className="row fill-row">
         <button type="button" className={w.correcting ? 'on' : ''}
           onClick={() => { w.setCorrecting(!w.correcting); w.setActiveField(null); w.setDrawMode(false) }}>
           Ispravi
         </button>
         {!w.editingId && <button type="button" onClick={w.skipItem} title="Ovaj redak nije stavka">Preskoči</button>}
-        <button type="button" onClick={w.cancelReview}>Odustani</button>
+        <button type="button" onClick={w.cancelReview}>Odustani <kbd>Esc</kbd></button>
       </div>
     </div>
   )
 }
 
+/** Prečaci: F2 Dodaj stavke, F3 Odaberi šifru, Enter Dodaj (u pregledu stavke), Esc Odustani. */
+function useShortcuts(w, hasDoc) {
+  useEffect(() => {
+    function onKey(e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return
+      const canAdd = hasDoc && w.template && w.mode !== 'map'
+      if (e.key === 'F2') {
+        e.preventDefault()
+        if (canAdd && w.mode !== 'review') w.nextItem()
+      } else if (e.key === 'F3') {
+        e.preventDefault()
+        if (canAdd) w.startPickAnchor()
+      } else if (e.key === 'Enter' && w.mode === 'review' && w.proposal) {
+        // Enter na gumbu ga klikne (npr. Preskoči), pa se tada ne dodaje stavka
+        if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return
+        e.preventDefault()
+        if (!w.reading) w.confirmItem()
+      } else if (e.key === 'Escape' && (w.mode === 'review' || w.mode === 'pick')) {
+        w.cancelReview()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+}
+
 export default function ItemPanel({ w, hasDoc }) {
+  useShortcuts(w, hasDoc)
   return (
     <aside className="side right">
       <div className="panel-section">
@@ -159,15 +261,16 @@ export default function ItemPanel({ w, hasDoc }) {
 
       {w.mode !== 'map' && (
         <div className="panel-section">
+          <h3>Dodavanje stavki</h3>
           <div className="row">
             <button type="button" className="primary" onClick={() => w.nextItem()}
               disabled={!hasDoc || !w.template || w.mode === 'review'}
               title={w.template ? '' : 'Najprije spremi ili odaberi predložak'}>
-              Dodaj stavke
+              Dodaj stavke <kbd>F2</kbd>
             </button>
             <button type="button" onClick={w.startPickAnchor} disabled={!hasDoc || !w.template}
               title="Ručno odaberi stavku od koje se nastavlja (npr. na idućoj stranici)">
-              Odaberi {w.anchorAcc}
+              Odaberi {w.anchorAcc} <kbd>F3</kbd>
             </button>
           </div>
           {w.mode === 'pick' && <PickHint w={w} />}

@@ -148,3 +148,19 @@ def test_templates_and_items_api(samples, tmp_path, monkeypatch):
     assert client.get(f"/api/documents/{doc['id']}/items").json() == payload
     client.delete(f"/api/templates/{created['id']}")
     assert client.get("/api/templates").json() == []
+
+
+def test_field_types():
+    from app.pipeline.fieldtypes import normalize
+
+    assert normalize("number", "2n") == ("2", "changed")
+    assert normalize("amount", "5.607,00") == ("5.607,00", "ok")
+    assert normalize("amount", "§.607,00")[1] == "doubt"  # možda fali znamenka
+    assert normalize("date", "01.08,2027") == ("01.08.2027", "changed")
+    assert normalize("date", "91.08.2027")[1] == "doubt"
+    for raw in ("Bl", "BL", "BI", "81"):
+        assert normalize("list", raw, ["B1", "B2"]) == ("B1", "changed")
+    assert normalize("list", "B2", ["B1", "B2"]) == ("B2", "ok")
+    assert normalize("list", "", ["B1"]) == ("B1", "changed")  # zadana vrijednost
+    assert normalize("list", "XYZ", ["B1"])[1] == "doubt"
+    assert normalize("text", "Bl") == ("Bl", "ok")  # tekst se ne mijenja

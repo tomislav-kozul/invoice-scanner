@@ -13,3 +13,22 @@ export const FIELDS = [
 
 export const FIELD_BY_KEY = Object.fromEntries(FIELDS.map((f) => [f.key, f]))
 export const DEFAULT_ANCHOR = 'sifra'
+
+// Tip polja: što polje sadrži. OCR rezultat se svede na taj tip (npr. "2n" -> "2" za broj).
+export const FIELD_TYPES = [
+  { key: 'text', label: 'Tekst' },
+  { key: 'number', label: 'Broj' },
+  { key: 'amount', label: 'Iznos' },
+  { key: 'date', label: 'Datum' },
+  { key: 'list', label: 'Popis vrijednosti' },
+]
+
+// prijedlog tipa za polja kojima tip još nije zadan u predlošku
+const SUGGESTED = { kolicina: 'number', jed_cijena: 'amount', iznos: 'amount', datum_isteka: 'date' }
+
+/** Tip polja u predlošku: {type, options}. */
+export function fieldType(template, key) {
+  const t = template?.types?.[key]
+  if (t?.type) return { type: t.type, options: t.options || [] }
+  return { type: SUGGESTED[key] || 'text', options: [] }
+}

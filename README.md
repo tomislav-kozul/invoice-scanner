@@ -70,6 +70,20 @@ Desno je panel **Predložak stavki**, lijevo popis dodanih stavki.
    klikni šifru prve stavke na idućoj stranici.
 5. Klik na stavku u lijevom popisu otvara je za uređivanje, ✕ je briše.
 
+**Tip polja** (padajući izbornik uz svako označeno polje kod mapiranja):
+
+| Tip | Što radi | Primjer |
+|---|---|---|
+| Tekst | čita točno kako piše (zadano) | opis, lot |
+| Broj | samo broj | `2n` → `2` |
+| Iznos | znamenke, točka i zarez | `6.843,20` |
+| Datum | uvijek dd.mm.gggg | `01.08,2027` → `01.08.2027` |
+| Popis vrijednosti | najsličnija od upisanih vrijednosti, prva je zadana | `Bl` → `B1` |
+
+Za broj, iznos, datum i popis OCR okvir čita još jednom samo s dopuštenim znakovima.
+U pregledu stavke ispod polja piše što je OCR stvarno pročitao kad se razlikuje od
+rezultata, a crveno kad treba provjeriti (npr. pročitano se ne sliči ni jednoj vrijednosti s popisa).
+
 Predlošci se spremaju u `data/templates`, stavke dokumenta u `data/documents/<id>/items.json`.
 
 Kako se traži iduća stavka: iz sidra se pamti "oblik" teksta (npr. šifra `066701101`

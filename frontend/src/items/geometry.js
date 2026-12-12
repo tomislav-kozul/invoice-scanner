@@ -180,7 +180,7 @@ export function applyTemplate(doc, template, pageIndex, anchorWord) {
 }
 
 /** Napravi predložak iz označene stavke. Vraća { template } ili { error }. */
-export function buildTemplate(doc, draft, supplier, name) {
+export function buildTemplate(doc, draft, supplier, name, types = {}) {
   const page = doc.pages[draft.page]
   const words = pageWords(page)
   const anchorRegions = draft.regions[draft.anchorField] || []
@@ -198,6 +198,7 @@ export function buildTemplate(doc, draft, supplier, name) {
       anchor_field: draft.anchorField,
       anchor: { bbox: anchorWord.bbox, shape: shapeOf(anchorWord.text), text: anchorWord.text, page: draft.page },
       fields,
+      types,
     },
   }
 }

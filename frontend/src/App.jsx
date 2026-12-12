@@ -112,8 +112,12 @@ export default function App() {
     return out
   }
 
+  // dodane stavke: kvačica uz sidro i zeleno označena sva područja stavke (osim one koja se upravo uređuje)
+  const itemsOn = (pageIndex) => w.items.filter((it) => it.page === pageIndex && it.id !== w.editingId)
   const marksFor = (pageIndex) =>
-    w.items.filter((it) => it.page === pageIndex).map((it) => ({ bbox: it.anchor.bbox, text: it.values.opis || '' }))
+    itemsOn(pageIndex).map((it) => ({ bbox: it.anchor.bbox, text: it.values.opis || '' }))
+  const doneFor = (pageIndex) =>
+    itemsOn(pageIndex).flatMap((it) => Object.values(it.regions).flat())
 
   const busyWithItems = w.mode !== 'view'
 
@@ -158,7 +162,7 @@ export default function App() {
       {w.mode === 'pick' && <div className="sticky-hint"><PickHint w={w} /></div>}
       {doc?.pages.map((page) => (
         <PageView key={page.index} page={page} onBlockClick={onBlockClick}
-          overlays={overlaysFor(page.index)} marks={marksFor(page.index)} dimBlocks={busyWithItems}
+          overlays={overlaysFor(page.index)} marks={marksFor(page.index)} done={doneFor(page.index)} dimBlocks={busyWithItems}
           drawMode={w.drawMode} onDraw={(pi, bbox) => w.handleRegion(pi, bbox)} />
       ))}
       </main>

@@ -120,6 +120,8 @@ class Template(BaseModel):
     anchor: dict
     # za svako polje popis okvira RELATIVNO na gornji lijevi kut sidra: [dx0, dy0, dx1, dy1]
     fields: dict[str, list[list[float]]]
+    # tip polja: {"kolicina": {"type": "number"}, "pdv": {"type": "list", "options": ["B1", "B2"]}}
+    types: dict[str, dict] = {}
 
 
 def _template_path(template_id: str) -> Path:
@@ -187,6 +189,7 @@ def save_items(doc_id: str, payload: dict):
 class ReadFieldsRequest(BaseModel):
     page: int
     fields: dict[str, list[list[float]]]   # polje -> okviri (normalizirano 0-1)
+    types: dict[str, dict] = {}            # polje -> tip (vidi pipeline/fieldtypes.py)
 
 
 @app.post("/api/documents/{doc_id}/read-fields")
@@ -197,11 +200,11 @@ async def read_item_fields(doc_id: str, req: ReadFieldsRequest):
     if not 0 <= req.page < len(result["pages"]):
         raise HTTPException(404, "Stranica ne postoji")
     page = result["pages"][req.page]
-    if page["source"] != "ocr":
-        return {"values": None}  # tekstualni PDF: tekst iz PDF-a je već točan
-    img = cv2.imread(str(doc_dir / f"page-{req.page}.jpg"), cv2.IMREAD_GRAYSCALE)
-    values = await run_in_threadpool(read_fields, img, req.fields, page.get("words", []))
-    return {"values": values}
+    img = None  # tekstualni PDF: tekst iz PDF-a je već točan, samo se svede na tip polja
+    if page["source"] == "ocr":
+        img = cv2.imread(str(doc_dir / f"page-{req.page}.jpg"), cv2.IMREAD_GRAYSCALE)
+    fields = await run_in_threadpool(read_fields, img, req.fields, page.get("words", []), req.types)
+    return {"fields": fields}
 
 
 @app.get("/api/documents/{doc_id}")

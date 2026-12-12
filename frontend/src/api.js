@@ -37,5 +37,5 @@ export const updateTemplate = async (id, tpl) => handle(await fetch(`/api/templa
 export const getItems = async (docId) => handle(await fetch(`/api/documents/${docId}/items`))
 export const saveItems = async (docId, payload) => handle(await fetch(`/api/documents/${docId}/items`, json('PUT', payload)))
 export const deleteTemplate = async (id) => handle(await fetch(`/api/templates/${id}`, { method: 'DELETE' }))
-export const readFields = async (docId, page, fields) =>
-  handle(await fetch(`/api/documents/${docId}/read-fields`, json('POST', { page, fields })))
+export const readFields = async (docId, page, fields, types) =>
+  handle(await fetch(`/api/documents/${docId}/read-fields`, json('POST', { page, fields, types })))
