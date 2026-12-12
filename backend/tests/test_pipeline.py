@@ -164,3 +164,16 @@ def test_field_types():
     assert normalize("list", "", ["B1"]) == ("B1", "changed")  # zadana vrijednost
     assert normalize("list", "XYZ", ["B1"])[1] == "doubt"
     assert normalize("text", "Bl") == ("Bl", "ok")  # tekst se ne mijenja
+
+
+def test_lines_split_blocks():
+    import numpy as np
+    from app.pipeline.cleanup import LineSplitter
+    from app.pipeline.grouping import group_words
+    from app.pipeline.models import Word
+
+    img = np.full((1000, 1000), 255, np.uint8)
+    img[100:900, 148:151] = 0  # okomita crta tablice između "8" i šifre
+    words = [Word("8", 120, 400, 140, 430, 95), Word("0009803219", 158, 400, 300, 430, 95)]
+    assert len(group_words(words, 1000, 1000)) == 1                    # bez crta: razmak je mali, spoji se
+    assert len(group_words(words, 1000, 1000, LineSplitter(img))) == 2  # crta ih dijeli

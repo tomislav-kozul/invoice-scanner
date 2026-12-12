@@ -3,6 +3,7 @@
 export const DEFAULT_SETTINGS = {
   min_conf: 0,
   remove_lines: true,
+  split_at_lines: true,
   psm: 3,
   dpi: 300,
   fix_numbers: true,
@@ -32,6 +33,12 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
         <input type="checkbox" checked={settings.remove_lines}
           onChange={(e) => set('remove_lines', e.target.checked)} />
         Ukloni linije tablice
+      </label>
+
+      <label title="Riječi s dvije strane crte tablice se ne spajaju u isti okvir (npr. količina i šifra). Isključi ako ti negdje razdvaja tekst koji ide zajedno.">
+        <input type="checkbox" checked={settings.split_at_lines ?? true}
+          onChange={(e) => set('split_at_lines', e.target.checked)} />
+        Crte dijele okvire
       </label>
 
       <label title="U riječima koje su većinom brojke zamijeni slova koja liče na znamenke (B→8, O→0, l→1).">

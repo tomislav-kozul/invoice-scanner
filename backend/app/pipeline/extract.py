@@ -11,7 +11,7 @@ import pdfplumber
 import pypdfium2 as pdfium
 import pytesseract
 
-from .cleanup import fix_number, remove_table_lines
+from .cleanup import LineSplitter, fix_number, remove_table_lines
 from .deskew import straighten
 from .grouping import group_words
 from .models import PageResult, Word
@@ -91,7 +91,7 @@ def process_pdf(pdf_path: Path, out_dir: Path, settings: OcrSettings | None = No
             cv2.imwrite(str(out_dir / f"page-{i}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 85])
             results.append(PageResult(
                 index=i, width=w, height=h, source=source, rotation=rotation,
-                blocks=group_words(words, w, h),
+                blocks=group_words(words, w, h, LineSplitter(img) if s.split_at_lines else None),
                 words=[{"text": wd.text,
                         "bbox": [round(wd.x0 / w, 5), round(wd.y0 / h, 5), round(wd.x1 / w, 5), round(wd.y1 / h, 5)],
                         "conf": round(wd.conf, 1)} for wd in words if wd.text.strip()],

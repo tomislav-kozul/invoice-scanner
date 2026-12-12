@@ -58,12 +58,14 @@ def _to_lines(words: list[Word]) -> list[list[Word]]:
     return lines
 
 
-def _to_phrases(line: list[Word]) -> list[_Phrase]:
+def _to_phrases(line: list[Word], splitter=None) -> list[_Phrase]:
     line = sorted(line, key=lambda w: w.x0)
     h = median(w.h for w in line)
     phrases, current = [], [line[0]]
     for prev, w in zip(line, line[1:]):
-        if w.x0 - prev.x1 > WORD_GAP * h:
+        crossed = splitter is not None and splitter.vertical_between(
+            prev.x1, w.x0, max(prev.y0, w.y0), min(prev.y1, w.y1))
+        if w.x0 - prev.x1 > WORD_GAP * h or crossed:
             phrases.append(_Phrase(current))
             current = []
         current.append(w)
@@ -71,7 +73,7 @@ def _to_phrases(line: list[Word]) -> list[_Phrase]:
     return phrases
 
 
-def _should_merge(upper: _Phrase, lower: _Phrase) -> bool:
+def _should_merge(upper: _Phrase, lower: _Phrase, splitter=None) -> bool:
     h = max(upper.h, lower.h)
     gap = lower.y0 - upper.y1
     if gap < -0.3 * h or gap > LINE_GAP * h:
@@ -82,17 +84,21 @@ def _should_merge(upper: _Phrase, lower: _Phrase) -> bool:
         return False
     if upper.text.endswith(":") or lower.text.endswith(":"):
         return False  # "Ukupno:", "PDV:"... su oznake polja, svaka za sebe
+    if splitter is not None and splitter.horizontal_between(
+            upper.y1, lower.y0, max(upper.x0, lower.x0), min(upper.x1, lower.x1)):
+        return False  # vodoravna crta tablice između redaka
     return True
 
 
-def group_words(words: list[Word], img_w: int, img_h: int) -> list[Block]:
+def group_words(words: list[Word], img_w: int, img_h: int, splitter=None) -> list[Block]:
+    """splitter: LineSplitter (crte tablice dijele okvire) ili None."""
     words = [w for w in words if w.text.strip() and w.h > 0]
     if not words:
         return []
 
     phrases: list[_Phrase] = []
     for line in _to_lines(words):
-        phrases.extend(_to_phrases(line))
+        phrases.extend(_to_phrases(line, splitter))
     phrases.sort(key=lambda p: (p.y0, p.x0))
 
     # union-find: spoji fraze koje su jedna ispod druge
@@ -109,7 +115,7 @@ def group_words(words: list[Word], img_w: int, img_h: int) -> list[Block]:
             lower = phrases[j]
             if lower.y0 - upper.y1 > LINE_GAP * max(upper.h, lower.h):
                 break  # sortirano po y, dalje su samo još niže fraze
-            if _should_merge(upper, lower):
+            if _should_merge(upper, lower, splitter):
                 # spoji samo s najbližom frazom ispod (ne preskakati retke)
                 parent[find(j)] = find(i)
                 break

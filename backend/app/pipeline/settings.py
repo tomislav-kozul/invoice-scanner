@@ -18,3 +18,5 @@ class OcrSettings(BaseModel):
     dpi: Literal[200, 300, 400] = 300
     # U "brojevima" zamijeni slova koja liče na znamenke (B->8, O->0, l->1...).
     fix_numbers: bool = True
+    # Crte tablice dijele okvire: riječi s dvije strane crte se ne spajaju u isti okvir.
+    split_at_lines: bool = True
