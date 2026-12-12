@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .export import build_xlsx
+from .export import build_csv, build_xlsx
 from .pipeline.extract import process_pdf
 from .pipeline.fieldocr import read_fields
 from .pipeline.settings import OcrSettings
@@ -200,8 +200,63 @@ def get_items(doc_id: str):
 @app.put("/api/documents/{doc_id}/items")
 def save_items(doc_id: str, payload: dict):
     path = _doc_dir(doc_id) / "items.json"
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    old = _read_saved(path.parent)
+    # ključevi koje preglednik ne šalje (npr. kad je dokument izvezen) ostaju sačuvani
+    path.write_text(json.dumps({**old, **payload}, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"ok": True}
+
+
+def _read_saved(doc_dir: Path) -> dict:
+    path = doc_dir / "items.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def _mark_exported(doc_dir: Path, saved: dict):
+    saved = {**saved, "exported_at": int(time.time())}
+    (doc_dir / "items.json").write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _status(saved: dict) -> str:
+    if saved.get("exported_at"):
+        return "izvezeno"
+    if saved.get("items") or any((v or {}).get("value") for v in (saved.get("header") or {}).values()):
+        return "u tijeku"
+    return "novo"
+
+
+@app.get("/api/documents")
+def list_documents(page: int = 1, size: int = 10):
+    """Učitani računi, najnoviji prvi, po stranicama (paginacija)."""
+    size = max(1, min(size, 100))
+    docs = []
+    templates = {t.stem: t for t in TEMPLATES_DIR.glob("*.json")} if TEMPLATES_DIR.is_dir() else {}
+    for d in DOCS_DIR.glob("*/result.json") if DOCS_DIR.is_dir() else []:
+        doc_dir = d.parent
+        pdf = doc_dir / "original.pdf"
+        docs.append((pdf.stat().st_mtime if pdf.is_file() else d.stat().st_mtime, doc_dir))
+    docs.sort(key=lambda x: x[0], reverse=True)
+    total = len(docs)
+    out = []
+    for created, doc_dir in docs[(page - 1) * size: page * size]:
+        result = json.loads((doc_dir / "result.json").read_text(encoding="utf-8"))
+        saved = _read_saved(doc_dir)
+        header = saved.get("header") or {}
+        supplier = (header.get("dobavljac") or {}).get("value", "")
+        tpl_id = saved.get("template_id")
+        if not supplier and tpl_id in templates:
+            supplier = json.loads(templates[tpl_id].read_text(encoding="utf-8")).get("supplier", "")
+        out.append({
+            "id": doc_dir.name,
+            "filename": result.get("filename", ""),
+            "created": int(created),
+            "pages": len(result.get("pages", [])),
+            "supplier": supplier,
+            "invoice_no": (header.get("broj_racuna") or {}).get("value", ""),
+            "items": len(saved.get("items") or []),
+            "status": _status(saved),
+            "exported_at": saved.get("exported_at"),
+        })
+    return {"total": total, "page": page, "size": size, "documents": out}
 
 
 class ReadFieldsRequest(BaseModel):
@@ -234,11 +289,28 @@ def export_document(doc_id: str):
     saved = json.loads(items_path.read_text(encoding="utf-8")) if items_path.is_file() else {}
     filename = result.get("filename", "dokument.pdf")
     data = build_xlsx(filename, saved)
+    _mark_exported(doc_dir, saved)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": _disposition(filename, "xlsx")})
+
+
+def _disposition(filename: str, ext: str) -> str:
     stem = Path(filename).stem or "racun"
     ascii_name = stem.encode("ascii", "ignore").decode() or "racun"
-    disposition = f'attachment; filename="{ascii_name}.xlsx"; filename*=UTF-8\'\'{quote(stem)}.xlsx'
-    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": disposition})
+    return f'attachment; filename="{ascii_name}.{ext}"; filename*=UTF-8\'\'{quote(stem)}.{ext}'
+
+
+@app.get("/api/documents/{doc_id}/export.csv")
+def export_document_csv(doc_id: str):
+    """CSV sa stavkama (podaci zaglavlja su ponovljeni u svakom retku), za Excel s ; i UTF-8."""
+    doc_dir = _doc_dir(doc_id)
+    result = json.loads((doc_dir / "result.json").read_text(encoding="utf-8"))
+    saved = _read_saved(doc_dir)
+    filename = result.get("filename", "dokument.pdf")
+    data = build_csv(saved)
+    _mark_exported(doc_dir, saved)
+    return Response(data, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": _disposition(filename, "csv")})
 
 
 @app.get("/api/documents/{doc_id}")

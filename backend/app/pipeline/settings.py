@@ -17,7 +17,7 @@ class OcrSettings(BaseModel):
     #  3 = automatski raspored, 4 = stupci, 6 = jedan blok teksta, 11 = razbacani komadići teksta
     psm: Literal[3, 4, 6, 11] = 3
     # Rezolucija na kojoj se sken čita. Veća = sitna slova bolje, ali sporije.
-    dpi: Literal[200, 300, 400] = 300
+    dpi: Literal[200, 300, 400] = 400
     # U "brojevima" zamijeni slova koja liče na znamenke (B->8, O->0, l->1...).
     fix_numbers: bool = True
     # Crte tablice dijele okvire: riječi s dvije strane crte se ne spajaju u isti okvir.

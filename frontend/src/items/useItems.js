@@ -37,6 +37,8 @@ export default function useItems(doc, notify) {
   const [header, setHeader] = useState({})
   const [headerField, setHeaderFieldState] = useState(null) // polje zaglavlja koje se popunjava klikom
   const [headerCollapsed, setHeaderCollapsed] = useState(false)
+  const [exportedAt, setExportedAt] = useState(null) // kad je dokument zadnji put izvezen
+  const [donePages, setDonePages] = useState([]) // stranice na kojima su sve stavke pobrojane
   const loadedFor = useRef(null)
 
   const template = useMemo(() => templates.find((t) => t.id === templateId) || null, [templates, templateId])
@@ -53,21 +55,30 @@ export default function useItems(doc, notify) {
     setHeader({})
     setHeaderFieldState(null)
     setHeaderCollapsed(false)
+    setExportedAt(null)
+    setDonePages([])
     if (!doc) return
     api.getItems(doc.id).then((saved) => {
       setItems(saved.items || [])
       setCursor(saved.cursor || null)
       setHeader(saved.header || {})
+      setExportedAt(saved.exported_at || null)
+      setDonePages(saved.done_pages || [])
       setHeaderCollapsed(HEADER_FIELDS.every((f) => saved.header?.[f.key]?.value))
       if (saved.template_id) setTemplateId(saved.template_id)
       loadedFor.current = doc.id
     }).catch((e) => notify(e.message))
   }, [doc?.id])
 
-  useEffect(() => {
-    if (!doc || loadedFor.current !== doc.id) return
-    api.saveItems(doc.id, { template_id: templateId, items, cursor, header }).catch((e) => notify(e.message))
-  }, [items, cursor, templateId, header])
+  const [savedAt, setSavedAt] = useState(null) // kad je stanje zadnji put spremljeno
+  function saveNow() {
+    if (!doc || loadedFor.current !== doc.id) return Promise.resolve()
+    return api.saveItems(doc.id, { template_id: templateId, items, cursor, header, done_pages: donePages })
+      .then(() => setSavedAt(new Date()))
+      .catch((e) => notify(`Spremanje nije uspjelo: ${e.message}`))
+  }
+  // automatsko spremanje kod svake promjene
+  useEffect(() => { saveNow() }, [items, cursor, templateId, header, donePages])
 
   // ---------------- zaglavlje ----------------
   function setHeaderField(key) {
@@ -235,6 +246,10 @@ export default function useItems(doc, notify) {
     if (!template) return
     const found = from ? findNextAnchor(doc, template, from) : findFirstAnchor(doc, template)
     if (!found) {
+      // nema više stavki na toj stranici: stranica je gotova
+      if (from) {
+        setDonePages((d) => (d.includes(from.page) ? d : [...d, from.page]))
+      }
       setProposal(null)
       setMode('view')
       setNotice(prefix + (from
@@ -309,7 +324,7 @@ export default function useItems(doc, notify) {
   function deleteItem(id) {
     const rest = items.filter((it) => it.id !== id)
     setItems(rest)
-    if (!rest.length) setCursor(null) // nema stavki -> "Dodaj stavke" kreće od prve
+    if (!rest.length) { setCursor(null); setDonePages([]) } // nema stavki -> "Dodaj stavke" kreće od prve
     if (editingId === id) resetWork()
   }
 
@@ -355,8 +370,12 @@ export default function useItems(doc, notify) {
     return Object.fromEntries(Object.entries(draft.regions).map(([k, r]) => [k, textInRegions(words, r)]))
   }, [doc, draft])
 
+  // gotove stranice: označene kad je javljeno "nema više stavki", ili ako već postoje stavke na kasnijoj stranici
+  const lastItemPage = items.reduce((m, it) => Math.max(m, it.page), -1)
+  const completedPages = new Set([...donePages, ...items.filter((it) => it.page < lastItemPage).map((it) => it.page)])
+
   return {
-    header, headerField, setHeaderField, setHeaderValue, headerFromBlock, headerCollapsed, setHeaderCollapsed,
+    completedPages, savedAt, saveNow, exportedAt, setExportedAt, header, headerField, setHeaderField, setHeaderValue, headerFromBlock, headerCollapsed, setHeaderCollapsed,
     reading, anchorAcc, anchorLabel, editingTemplateId, startEditTemplate, deleteTemplate,
     templates, template, templateId, selectTemplate, mode, draft, setDraft, draftValues, activeField, setActiveField,
     drawMode, setDrawMode, correcting, setCorrecting, items, cursor, proposal, editingId, notice, setNotice,

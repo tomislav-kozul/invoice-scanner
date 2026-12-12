@@ -1,6 +1,7 @@
 """Export dokumenta u Excel: 1. list zaglavlje, 2. list stavke."""
 from __future__ import annotations
 
+import csv
 import io
 
 from openpyxl import Workbook
@@ -70,3 +71,19 @@ def build_xlsx(filename: str, saved: dict) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+def build_csv(saved: dict) -> bytes:
+    """Jedan redak po stavci; podaci zaglavlja su na početku svakog retka. ; kao razdjelnik (hrvatski Excel)."""
+    header = saved.get("header") or {}
+    head_values = [(header.get(key) or {}).get("value", "") for key, _ in HEADER_FIELDS]
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow([label for _, label in HEADER_FIELDS] + ["Rb."] + [label for _, label in ITEM_FIELDS] + ["Stranica"])
+    items = saved.get("items") or []
+    for n, item in enumerate(items, 1):
+        values = item.get("values") or {}
+        w.writerow(head_values + [n] + [values.get(key, "") for key, _ in ITEM_FIELDS] + [item.get("page", 0) + 1])
+    if not items:
+        w.writerow(head_values)
+    return ("\ufeff" + buf.getvalue()).encode("utf-8")  # BOM: Excel prepozna UTF-8 (č, ć, š, ž)

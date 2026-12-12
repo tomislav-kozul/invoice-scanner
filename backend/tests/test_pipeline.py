@@ -220,3 +220,30 @@ def test_export_xlsx(samples, tmp_path, monkeypatch):
     assert ["Broj računa", "R-123"] in [[c.value for c in row] for row in wb["Zaglavlje"].iter_rows()]
     row = [c.value for c in wb["Stavke"][2]]
     assert row[:3] == [1, "2", "066701100"] and row[-1] == 1
+
+
+def test_documents_list_and_csv(samples, tmp_path, monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main, "DOCS_DIR", tmp_path / "docs")
+    client = TestClient(main.app)
+    ids = []
+    for _ in range(3):
+        with open(samples / "racun_tekst.pdf", "rb") as f:
+            ids.append(client.post("/api/documents", files={"file": ("račun.pdf", f, "application/pdf")}).json()["id"])
+    client.put(f"/api/documents/{ids[0]}/items", json={
+        "header": {"dobavljac": {"value": "IL"}, "broj_racuna": {"value": "R-1"}},
+        "items": [{"page": 0, "values": {"kolicina": "2", "iznos": "5,00"}}]})
+    r = client.get("/api/documents?page=1&size=2").json()
+    assert r["total"] == 3 and len(r["documents"]) == 2
+    first = {d["id"]: d for d in client.get("/api/documents?size=10").json()["documents"]}[ids[0]]
+    assert first["supplier"] == "IL" and first["items"] == 1 and first["status"] == "u tijeku"
+
+    csv = client.get(f"/api/documents/{ids[0]}/export.csv")
+    assert csv.status_code == 200
+    text = csv.content.decode("utf-8-sig")
+    lines = text.strip().splitlines()
+    assert lines[0].startswith("Dobavljač;") and "IL;" in lines[1] and "5,00" in lines[1]
+    # izvoz označi dokument kao izvezen, a kasnije spremanje stavki to ne briše
+    client.put(f"/api/documents/{ids[0]}/items", json={"items": []})
+    first = {d["id"]: d for d in client.get("/api/documents?size=10").json()["documents"]}[ids[0]]
+    assert first["status"] == "izvezeno"

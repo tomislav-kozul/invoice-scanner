@@ -2,8 +2,6 @@
 // Koordinate su normalizirane (0-1), pa se okviri skaliraju zajedno sa slikom.
 import { useRef, useState } from 'react'
 
-const COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#9a6324']
-
 const pos = ([x0, y0, x1, y1]) => ({
   left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%`,
 })
@@ -14,7 +12,7 @@ const pos = ([x0, y0, x1, y1]) => ({
  * done:     [bbox]                         područja već dodanih stavki (blago zeleno)
  * drawMode: korisnik povlači vlastiti okvir mišem -> onDraw(pageIndex, bbox)
  */
-export default function PageView({ page, onBlockClick, overlays = [], marks = [], done = [], dimBlocks, drawMode, onDraw }) {
+export default function PageView({ page, onBlockClick, overlays = [], marks = [], done = [], completed, dimBlocks, drawMode, onDraw }) {
   const canvasRef = useRef(null)
   const [drag, setDrag] = useState(null)
 
@@ -32,21 +30,20 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
       <div className="page-title">
         Stranica {page.index + 1} · {page.source === 'ocr' ? `skenirano (OCR), ispravljeno ${page.rotation}°${page.shear ? `, crte izravnane ${page.shear}°` : ''}` : 'tekstualni PDF'}
         {' '}· {page.blocks.length} blokova
+        {completed && <span className="page-done"> · ✓ sve stavke dodane</span>}
       </div>
       <div className={`page-canvas${dimBlocks ? ' dim' : ''}`} ref={canvasRef}>
         <img src={page.image_url} alt={`Stranica ${page.index + 1}`} draggable={false} />
-        {page.blocks.map((b, i) => {
-          const color = COLORS[i % COLORS.length]
-          return (
-            <div
-              key={b.id}
-              className={b.conf < 70 ? 'block low-conf' : 'block'}
-              title={`${b.text}\n(pouzdanost ${b.conf}%${b.conf < 70 ? ', provjeri!' : ''})`}
-              onClick={() => onBlockClick(page.index, b)}
-              style={{ ...pos(b.bbox), borderColor: color, '--fill': color + '22', '--fill-hover': color + '55' }}
-            />
-          )
-        })}
+        {/* OCR okviri su diskretno sivi; boje su rezervirane za polja zaglavlja i stavki */}
+        {page.blocks.map((b) => (
+          <div
+            key={b.id}
+            className={b.conf < 70 ? 'block low-conf' : 'block'}
+            title={`${b.text}\n(pouzdanost ${b.conf}%${b.conf < 70 ? ', provjeri!' : ''})`}
+            onClick={() => onBlockClick(page.index, b)}
+            style={pos(b.bbox)}
+          />
+        ))}
 
         {done.map((bbox, i) => (
           <div key={`d${i}`} className="done-area" style={pos(bbox)} />

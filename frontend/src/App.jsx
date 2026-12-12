@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getDocument, getProgress, reprocess, uploadPdf } from './api.js'
 import PageView from './PageView.jsx'
-import SettingsPanel, { DEFAULT_SETTINGS } from './SettingsPanel.jsx'
+import SettingsPanel, { DEFAULT_SETTINGS, SETTINGS_VERSION } from './SettingsPanel.jsx'
+import DocumentsDialog from './DocumentsDialog.jsx'
+import SumCheck from './items/SumCheck.jsx'
+import { sumCheck } from './items/amount.js'
 import ItemPanel, { PickHint } from './items/ItemPanel.jsx'
 import ItemsList from './items/ItemsList.jsx'
 import HeaderPanel from './header/HeaderPanel.jsx'
@@ -10,7 +13,10 @@ import { FIELD_BY_KEY, HEADER_COLOR, HEADER_FIELDS } from './items/fields.js'
 
 function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('ocrSettings') || '{}') }
+    const saved = JSON.parse(localStorage.getItem('ocrSettings') || '{}')
+    // nova zadana vrijednost (npr. 400 DPI) vrijedi i za one koji su postavke već spremili
+    if (Number(localStorage.getItem('ocrSettingsVersion')) !== SETTINGS_VERSION) delete saved.dpi
+    return { ...DEFAULT_SETTINGS, ...saved }
   } catch {
     return DEFAULT_SETTINGS
   }
@@ -70,6 +76,116 @@ function Resizer({ width, onChange, min = 200, max = 900 }) {
   return <div className="resizer" onMouseDown={start} title="Povuci za promjenu širine" />
 }
 
+/** Traka koraka: Zaglavlje → Stavke → Export, s kvačicom kad je korak gotov. */
+function StepBar({ w, onHeader }) {
+  const headerDone = w.headerCollapsed || HEADER_FIELDS.every((f) => w.header[f.key]?.value)
+  const sc = sumCheck(w.items, w.header)
+  const itemsDone = w.items.length > 0 && w.mode !== 'review'
+  const steps = [
+    { n: 1, label: 'Zaglavlje', done: headerDone, onClick: onHeader },
+    { n: 2, label: `Stavke (${w.items.length})`, done: itemsDone, extra: <SumCheck w={w} compact /> },
+  ]
+  return (
+    <div className="steps">
+      {steps.map((st, i) => (
+        <div key={st.n} className="step-wrap">
+          {i > 0 && <span className="step-arrow">→</span>}
+          <button type="button" className={`step${st.done ? ' done' : ''}`} onClick={st.onClick} disabled={!st.onClick}
+            title={st.warn ? 'Zbroj stavki se ne slaže s osnovicom, provjeri prije exporta' : ''}>
+            <span className="step-n">{st.done ? '✓' : st.n}</span> {st.label}
+          </button>
+          {st.extra}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Koje stranice prikazati u traci: sve ako ih je malo, inače prva, zadnja i par oko trenutne (… između). */
+function pageList(total, current) {
+  if (total <= 15) return [...Array(total).keys()]
+  const show = new Set([0, 1, total - 2, total - 1])
+  for (let i = current - 2; i <= current + 2; i++) if (i >= 0 && i < total) show.add(i)
+  const sorted = [...show].sort((x, y) => x - y)
+  const out = []
+  sorted.forEach((p, i) => {
+    if (i && p - sorted[i - 1] > 1) out.push(null) // null = "…"
+    out.push(p)
+  })
+  return out
+}
+
+/** Skok na stranicu i zoom dokumenta (traka iznad stranica, ostaje vidljiva kod scrollanja). */
+function PageNav({ pages, zoom, setZoom, completed }) {
+  const [current, setCurrent] = useState(0)
+  const [typed, setTyped] = useState('')
+  useEffect(() => {
+    const obs = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)
+      if (vis[0]) setCurrent(Number(vis[0].target.id.replace('page-', '')))
+    }, { threshold: [0.1, 0.3, 0.6] })
+    pages.forEach((p) => { const el = document.getElementById(`page-${p.index}`); if (el) obs.observe(el) })
+    return () => obs.disconnect()
+  }, [pages])
+  const go = (i) => document.getElementById(`page-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  function jump(e) {
+    e.preventDefault()
+    const n = Number(typed)
+    if (n >= 1 && n <= pages.length) go(n - 1)
+    setTyped('')
+  }
+  return (
+    <div className="page-nav">
+      <span className="muted">Str.</span>
+      {pageList(pages.length, current).map((p, i) => (p === null
+        ? <span key={`gap${i}`} className="gap">…</span>
+        : <button key={p} type="button" onClick={() => go(p)}
+            className={`${p === current ? 'on' : ''}${completed.has(p) ? ' done' : ''}`}
+            title={completed.has(p) ? 'Sve stavke na ovoj stranici su dodane' : ''}>{p + 1}</button>))}
+      <form className="page-jump" onSubmit={jump} title="Upiši broj stranice i stisni Enter">
+        <input value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))} placeholder={`1–${pages.length}`} />
+        <button type="submit">Idi</button>
+      </form>
+      <span className="zoom">
+        <button type="button" onClick={() => setZoom(Math.max(50, zoom - 10))} title="Smanji">−</button>
+        <button type="button" onClick={() => setZoom(100)} title="Vrati na 100 %">{zoom}%</button>
+        <button type="button" onClick={() => setZoom(Math.min(250, zoom + 10))} title="Povećaj">+</button>
+      </span>
+    </div>
+  )
+}
+
+/** Lijevi sidebar: naziv aplikacije, učitavanje računa i popis učitanih računa. Može se skriti. */
+function Sidebar({ visible, onToggle, loading, onFile, onDocs, showSettings, onSettings, settingsPanel }) {
+  if (!visible) {
+    return (
+      <aside className="side app-nav collapsed" onClick={onToggle} title="Prikaži izbornik">
+        <span>▶</span>
+        <span className="vertical">Invoice Scanner</span>
+      </aside>
+    )
+  }
+  return (
+    <aside className="side app-nav">
+      <div className="nav-head">
+        <h1>Invoice Scanner</h1>
+        <button type="button" className="link" onClick={onToggle} title="Sakrij izbornik">◀</button>
+      </div>
+      <label className={`nav-btn primary${loading ? ' disabled' : ''}`} title="Ili povuci PDF mišem u prozor">
+        {loading ? 'Obrađujem…' : '＋ Učitaj novi račun'}
+        <input type="file" accept="application/pdf" onChange={onFile} disabled={loading} />
+      </label>
+      <button type="button" className="nav-btn" onClick={onDocs}>Učitani računi</button>
+      <button type="button" className={`nav-btn${showSettings ? ' on' : ''}`} onClick={onSettings}
+        title="Postavke prepoznavanja">⚙ Postavke prepoznavanja {showSettings ? '▴' : '▾'}</button>
+      {showSettings && settingsPanel}
+      {!showSettings && <p className="hint">PDF možeš i povući mišem bilo gdje u prozor.</p>}
+
+      <div className="brand nav-brand">by <img src="/zenoa-logo.png" alt="Zenoa" /></div>
+    </aside>
+  )
+}
+
 /** Vrijednost koja se pamti u pregledniku (širine stupaca, skriven popis). */
 function useStored(key, initial) {
   const [v, setV] = useState(() => {
@@ -89,9 +205,45 @@ export default function App() {
   const [panelW, setPanelW] = useStored('panelWidth', 360)   // zaglavlje + predložak stavki
   const [listW, setListW] = useStored('listWidth', 260)      // popis dodanih stavki
   const [showList, setShowList] = useStored('showList', true)
+  const [showNav, setShowNav] = useStored('showNav', true)
+  const [showSettings, setShowSettings] = useState(false)
+  const [showDocs, setShowDocs] = useState(false)
+  const [zoom, setZoom] = useStored('zoom', 100)
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
 
   // postavke se pamte u pregledniku
-  useEffect(() => localStorage.setItem('ocrSettings', JSON.stringify(settings)), [settings])
+  useEffect(() => {
+    localStorage.setItem('ocrSettings', JSON.stringify(settings))
+    localStorage.setItem('ocrSettingsVersion', String(SETTINGS_VERSION))
+  }, [settings])
+
+  // PDF se može i povući mišem u prozor
+  useEffect(() => {
+    const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes('Files')
+    const enter = (e) => { if (hasFile(e)) { e.preventDefault(); dragDepth.current++; setDragging(true) } }
+    const over = (e) => { if (hasFile(e)) e.preventDefault() }
+    const leave = () => { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) }
+    const drop = (e) => {
+      if (!hasFile(e)) return
+      e.preventDefault()
+      dragDepth.current = 0
+      setDragging(false)
+      const file = [...e.dataTransfer.files].find((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))
+      if (!file) return setError('Povučena datoteka nije PDF.')
+      uploadFile(file)
+    }
+    window.addEventListener('dragenter', enter)
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragenter', enter)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  })
 
   // adresa ?doc=<id> otvara već obrađeni dokument (npr. nakon osvježavanja stranice)
   useEffect(() => {
@@ -121,12 +273,36 @@ export default function App() {
     }
   }
 
+  async function uploadFile(file) {
+    if (loading) return
+    setDoc(null)
+    await run((job) => uploadPdf(file, settings, job))
+  }
+
   async function onFile(e) {
     const file = e.target.files?.[0]
     if (!file) return
-    setDoc(null)
-    await run((job) => uploadPdf(file, settings, job))
+    await uploadFile(file)
     e.target.value = ''
+  }
+
+  function openDocument(id) {
+    setShowDocs(false)
+    if (id !== doc?.id) run(() => getDocument(id))
+  }
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); w.saveNow() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  function exportExcel() {
+    if (!doc) return
+    window.location.href = `/api/documents/${doc.id}/export.xlsx`
+    w.setExportedAt(Math.floor(Date.now() / 1000))
   }
 
   const onReprocess = () => run((job) => reprocess(doc.id, settings, job))
@@ -199,39 +375,55 @@ export default function App() {
   }
 
   return (
-    <div className="app" style={{ gridTemplateColumns: `minmax(0, 1fr) 14px ${panelW}px 14px ${showList ? `${listW}px` : '34px'}` }}>
+    <div className="app" style={{ gridTemplateColumns: `${showNav ? '290px' : '34px'} 14px minmax(0, 1fr) 14px ${panelW}px 14px ${showList ? `${listW}px` : '34px'}` }}>
+      <Sidebar visible={showNav} onToggle={() => setShowNav(!showNav)} loading={loading} onFile={onFile} onDocs={() => setShowDocs(true)}
+        showSettings={showSettings} onSettings={() => setShowSettings(!showSettings)}
+        settingsPanel={<SettingsPanel settings={settings} onChange={setSettings} onReprocess={onReprocess} canReprocess={!!doc} busy={loading} />} />
+      <div />
       <main>
-      <header>
-        <h1>Invoice Scanner</h1>
-        <label className="upload">
-          {loading ? 'Obrađujem…' : 'Učitaj PDF račun'}
-          <input type="file" accept="application/pdf" onChange={onFile} disabled={loading} />
-        </label>
-        {doc && (
-          <span className="meta">
-            {doc.filename} · {doc.pages.length} str. ·{' '}
-            {doc.pages.reduce((n, p) => n + p.blocks.length, 0)} blokova · obrada {doc.seconds}s
-          </span>
-        )}
-        <a className={`export-btn${doc ? '' : ' disabled'}`} href={doc ? `/api/documents/${doc.id}/export.xlsx` : undefined}
-          title="Preuzmi Excel: 1. list zaglavlje, 2. list stavke">⬇ Export u Excel</a>
-      </header>
 
-      <SettingsPanel settings={settings} onChange={setSettings} onReprocess={onReprocess}
-        canReprocess={!!doc} busy={loading} />
 
       {error && <div className="error">{error}</div>}
       {loading && <ProgressBar progress={progress} />}
       {!doc && !loading && !error && (
-        <div className="info">Učitaj PDF. Klik na obojeni okvir kopira njegov tekst.</div>
+        <div className="empty-drop">
+          <b>Učitaj novi račun</b> gumbom lijevo ili ga <b>povuci mišem</b> ovdje.
+          <div className="muted">Stare račune nađeš lijevo pod ☰ Učitani računi.</div>
+        </div>
+      )}
+
+      {doc && !loading && (
+        <div className="doc-toolbar">
+          <div className="doc-bar">
+            <div className="doc-name" title={`${doc.pages.reduce((n, p) => n + p.blocks.length, 0)} blokova · obrada ${doc.seconds}s`}>
+              <b>{doc.filename}</b>
+              <span className="muted">{doc.pages.length} str.</span>
+            </div>
+            <StepBar w={w} onHeader={() => w.setHeaderCollapsed(false)} />
+            <div className="doc-actions">
+              {w.savedAt && <span className="saved muted" title="Zadnje spremanje">✓ {w.savedAt.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })}</span>}
+              <button type="button" className="save-btn" onClick={() => w.saveNow()}
+                title="Spremi stavke i zaglavlje (Ctrl+S). Sprema se i samo kod svake promjene.">💾 Spremi</button>
+              <button type="button" className="export-btn" onClick={exportExcel}
+                title={`Preuzmi Excel: 1. list zaglavlje, 2. list stavke${w.exportedAt ? ' (već izvezeno)' : ''}`}>
+                {w.exportedAt ? '✓ ' : '⬇ '}Export u Excel
+              </button>
+            </div>
+          </div>
+          <PageNav pages={doc.pages} zoom={zoom} setZoom={setZoom} completed={w.completedPages} />
+        </div>
       )}
 
       {w.mode === 'pick' && <div className="sticky-hint"><PickHint w={w} /></div>}
-      {doc?.pages.map((page) => (
-        <PageView key={page.index} page={page} onBlockClick={onBlockClick}
-          overlays={overlaysFor(page.index)} marks={marksFor(page.index)} done={doneFor(page.index)} dimBlocks={busyWithItems}
-          drawMode={w.drawMode} onDraw={(pi, bbox) => w.handleRegion(pi, bbox)} />
-      ))}
+      <div className="pages-scroll">
+        <div className="pages" style={{ width: `${zoom}%` }}>
+          {doc?.pages.map((page) => (
+            <PageView key={page.index} page={page} onBlockClick={onBlockClick} completed={w.completedPages.has(page.index)}
+              overlays={overlaysFor(page.index)} marks={marksFor(page.index)} done={doneFor(page.index)} dimBlocks={busyWithItems}
+              drawMode={w.drawMode} onDraw={(pi, bbox) => w.handleRegion(pi, bbox)} />
+          ))}
+        </div>
+      </div>
       </main>
       <Resizer width={panelW} onChange={setPanelW} min={280} />
       <ItemPanel w={w} hasDoc={!!doc} header={<HeaderPanel w={w} hasDoc={!!doc} />} />
@@ -239,6 +431,8 @@ export default function App() {
       <ItemsList w={w} visible={showList} onToggle={() => setShowList(!showList)} />
 
       {toast && <div className="toast">{toast}</div>}
+      {dragging && <div className="drop-overlay">Pusti PDF ovdje za učitavanje</div>}
+      {showDocs && <DocumentsDialog currentId={doc?.id} onOpen={openDocument} onClose={() => setShowDocs(false)} />}
     </div>
   )
 }

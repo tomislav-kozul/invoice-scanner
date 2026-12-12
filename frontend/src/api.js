@@ -43,3 +43,6 @@ export const readFields = async (docId, page, fields, types) =>
 
 // napredak obrade u tijeku: {done, total} stranica
 export const getProgress = async (job) => handle(await fetch(`/api/progress/${job}`))
+
+// učitani računi (najnoviji prvi), po stranicama
+export const listDocuments = async (page = 1, size = 10) => handle(await fetch(`/api/documents?page=${page}&size=${size}`))

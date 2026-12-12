@@ -1,3 +1,5 @@
+import SumCheck from './SumCheck.jsx'
+
 // Popis dodanih stavki (skroz desno). Klik na stavku je otvara za uređivanje. Može se sakriti.
 export default function ItemsList({ w, visible, onToggle }) {
   if (!visible) {
@@ -13,6 +15,7 @@ export default function ItemsList({ w, visible, onToggle }) {
       <h3 className="list-head">Stavke ({w.items.length})
         <button type="button" className="link" onClick={onToggle} title="Sakrij popis stavki">sakrij ▶</button>
       </h3>
+      <SumCheck w={w} />
       {w.items.length === 0 && <p className="hint">Još nema dodanih stavki.</p>}
       <ol className="items">
         {w.items.map((it, i) => (

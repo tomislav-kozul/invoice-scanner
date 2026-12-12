@@ -263,7 +263,8 @@ export default function ItemPanel({ w, hasDoc, header }) {
       </div>
 
       {w.mode !== 'map' && (
-        <div className="panel-section">
+        // crta ispod se vidi samo kad je ispod otvoren pregled stavke
+        <div className={`panel-section${w.mode === 'review' && w.proposal ? '' : ' no-line'}`}>
           <h3>Dodavanje stavki</h3>
           <div className="row">
             <button type="button" className="primary" onClick={() => w.nextItem()}
