@@ -1,6 +1,7 @@
 // Učitani računi: popis svih obrađenih računa s paginacijom, otvaranjem i preuzimanjem (CSV, Excel).
 import { useEffect, useState } from 'react'
 import { listDocuments } from './api.js'
+import Icon from './Icon.jsx'
 
 const PAGE_SIZE = 10
 const STATUS = { novo: 'Novo', 'u tijeku': 'U tijeku', izvezeno: 'Izvezeno' }
@@ -31,7 +32,7 @@ export default function DocumentsDialog({ currentId, onOpen, onClose }) {
       <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>Učitani računi {data && <small>({data.total})</small>}</h2>
-          <button type="button" className="close" onClick={onClose} title="Zatvori (Esc)">✕</button>
+          <button type="button" className="close" onClick={onClose} title="Zatvori (Esc)"><Icon name="x" size={20} /></button>
         </div>
         {error && <div className="error">{error}</div>}
         <table className="docs">
@@ -61,11 +62,11 @@ export default function DocumentsDialog({ currentId, onOpen, onClose }) {
           </tbody>
         </table>
         <div className="pager">
-          <button type="button" onClick={() => setPage(1)} disabled={page <= 1}>«</button>
-          <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1}>‹ Prethodna</button>
+          <button type="button" onClick={() => setPage(1)} disabled={page <= 1} title="Prva"><Icon name="chevronLeft" size={14} /><Icon name="chevronLeft" size={14} className="dbl" /></button>
+          <button type="button" onClick={() => setPage(page - 1)} disabled={page <= 1}><Icon name="chevronLeft" size={14} /> Prethodna</button>
           <span>Stranica {page} od {pages}</span>
-          <button type="button" onClick={() => setPage(page + 1)} disabled={page >= pages}>Sljedeća ›</button>
-          <button type="button" onClick={() => setPage(pages)} disabled={page >= pages}>»</button>
+          <button type="button" onClick={() => setPage(page + 1)} disabled={page >= pages}>Sljedeća <Icon name="chevronRight" size={14} /></button>
+          <button type="button" onClick={() => setPage(pages)} disabled={page >= pages} title="Zadnja"><Icon name="chevronRight" size={14} /><Icon name="chevronRight" size={14} className="dbl" /></button>
         </div>
       </div>
     </div>

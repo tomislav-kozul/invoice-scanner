@@ -10,6 +10,7 @@ import ItemsList from './items/ItemsList.jsx'
 import HeaderPanel from './header/HeaderPanel.jsx'
 import useItems from './items/useItems.js'
 import { FIELD_BY_KEY, HEADER_COLOR, HEADER_FIELDS } from './items/fields.js'
+import Icon from './Icon.jsx'
 
 function loadSettings() {
   try {
@@ -89,10 +90,10 @@ function StepBar({ w, onHeader }) {
     <div className="steps">
       {steps.map((st, i) => (
         <div key={st.n} className="step-wrap">
-          {i > 0 && <span className="step-arrow">→</span>}
+          {i > 0 && <span className="step-arrow"><Icon name="chevronRight" size={14} /></span>}
           <button type="button" className={`step${st.done ? ' done' : ''}`} onClick={st.onClick} disabled={!st.onClick}
             title={st.warn ? 'Zbroj stavki se ne slaže s osnovicom, provjeri prije exporta' : ''}>
-            <span className="step-n">{st.done ? '✓' : st.n}</span> {st.label}
+            <span className="step-n">{st.done ? <Icon name="check" size={12} /> : st.n}</span> {st.label}
           </button>
           {st.extra}
         </div>
@@ -147,9 +148,9 @@ function PageNav({ pages, zoom, setZoom, completed }) {
         <button type="submit">Idi</button>
       </form>
       <span className="zoom">
-        <button type="button" onClick={() => setZoom(Math.max(50, zoom - 10))} title="Smanji">−</button>
+        <button type="button" onClick={() => setZoom(Math.max(50, zoom - 10))} title="Smanji"><Icon name="minus" size={14} /></button>
         <button type="button" onClick={() => setZoom(100)} title="Vrati na 100 %">{zoom}%</button>
-        <button type="button" onClick={() => setZoom(Math.min(250, zoom + 10))} title="Povećaj">+</button>
+        <button type="button" onClick={() => setZoom(Math.min(250, zoom + 10))} title="Povećaj"><Icon name="plus" size={14} /></button>
       </span>
     </div>
   )
@@ -160,7 +161,7 @@ function Sidebar({ visible, onToggle, loading, onFile, onDocs, showSettings, onS
   if (!visible) {
     return (
       <aside className="side app-nav collapsed" onClick={onToggle} title="Prikaži izbornik">
-        <span>▶</span>
+        <Icon name="chevronRight" />
         <span className="vertical">Invoice Scanner</span>
       </aside>
     )
@@ -169,15 +170,15 @@ function Sidebar({ visible, onToggle, loading, onFile, onDocs, showSettings, onS
     <aside className="side app-nav">
       <div className="nav-head">
         <h1>Invoice Scanner</h1>
-        <button type="button" className="link" onClick={onToggle} title="Sakrij izbornik">◀</button>
+        <button type="button" className="icon-btn" onClick={onToggle} title="Sakrij izbornik"><Icon name="chevronLeft" /></button>
       </div>
       <label className={`nav-btn primary${loading ? ' disabled' : ''}`} title="Ili povuci PDF mišem u prozor">
-        {loading ? 'Obrađujem…' : '＋ Učitaj novi račun'}
+        {loading ? 'Obrađujem…' : <><Icon name="upload" /> Učitaj novi račun</>}
         <input type="file" accept="application/pdf" onChange={onFile} disabled={loading} />
       </label>
-      <button type="button" className="nav-btn" onClick={onDocs}>Učitani računi</button>
+      <button type="button" className="nav-btn" onClick={onDocs}><Icon name="files" /> Učitani računi</button>
       <button type="button" className={`nav-btn${showSettings ? ' on' : ''}`} onClick={onSettings}
-        title="Postavke prepoznavanja">⚙ Postavke prepoznavanja {showSettings ? '▴' : '▾'}</button>
+        title="Postavke prepoznavanja"><Icon name="sliders" /> Postavke prepoznavanja <Icon name={showSettings ? 'chevronUp' : 'chevronDown'} size={14} className="push-right" /></button>
       {showSettings && settingsPanel}
       {!showSettings && <p className="hint">PDF možeš i povući mišem bilo gdje u prozor.</p>}
 
@@ -388,7 +389,7 @@ export default function App() {
       {!doc && !loading && !error && (
         <div className="empty-drop">
           <b>Učitaj novi račun</b> gumbom lijevo ili ga <b>povuci mišem</b> ovdje.
-          <div className="muted">Stare račune nađeš lijevo pod ☰ Učitani računi.</div>
+          <div className="muted">Stare račune nađeš lijevo pod Učitani računi.</div>
         </div>
       )}
 
@@ -401,12 +402,12 @@ export default function App() {
             </div>
             <StepBar w={w} onHeader={() => w.setHeaderCollapsed(false)} />
             <div className="doc-actions">
-              {w.savedAt && <span className="saved muted" title="Zadnje spremanje">✓ {w.savedAt.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })}</span>}
+              {w.savedAt && <span className="saved muted" title="Zadnje spremanje"><Icon name="check" size={13} /> {w.savedAt.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })}</span>}
               <button type="button" className="save-btn" onClick={() => w.saveNow()}
-                title="Spremi stavke i zaglavlje (Ctrl+S). Sprema se i samo kod svake promjene.">💾 Spremi</button>
+                title="Spremi stavke i zaglavlje (Ctrl+S). Sprema se i samo kod svake promjene."><Icon name="save" /> Spremi</button>
               <button type="button" className="export-btn" onClick={exportExcel}
                 title={`Preuzmi Excel: 1. list zaglavlje, 2. list stavke${w.exportedAt ? ' (već izvezeno)' : ''}`}>
-                {w.exportedAt ? '✓ ' : '⬇ '}Export u Excel
+                <Icon name={w.exportedAt ? 'check' : 'download'} /> Export u Excel
               </button>
             </div>
           </div>

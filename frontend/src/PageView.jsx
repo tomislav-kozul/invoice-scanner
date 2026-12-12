@@ -1,6 +1,7 @@
 // Jedna stranica: slika + obojeni okviri blokova + okviri polja stavke.
 // Koordinate su normalizirane (0-1), pa se okviri skaliraju zajedno sa slikom.
 import { useRef, useState } from 'react'
+import Icon from './Icon.jsx'
 
 const pos = ([x0, y0, x1, y1]) => ({
   left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%`,
@@ -30,7 +31,7 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
       <div className="page-title">
         Stranica {page.index + 1} · {page.source === 'ocr' ? `skenirano (OCR), ispravljeno ${page.rotation}°${page.shear ? `, crte izravnane ${page.shear}°` : ''}` : 'tekstualni PDF'}
         {' '}· {page.blocks.length} blokova
-        {completed && <span className="page-done"> · ✓ sve stavke dodane</span>}
+        {completed && <span className="page-done"> · <Icon name="check" size={13} /> sve stavke dodane</span>}
       </div>
       <div className={`page-canvas${dimBlocks ? ' dim' : ''}`} ref={canvasRef}>
         <img src={page.image_url} alt={`Stranica ${page.index + 1}`} draggable={false} />
@@ -50,7 +51,7 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
         ))}
 
         {marks.map((m, i) => (
-          <div key={`m${i}`} className="done-mark" style={pos(m.bbox)} title={m.text}>✓</div>
+          <div key={`m${i}`} className="done-mark" style={pos(m.bbox)} title={m.text}><Icon name="check" size={18} /></div>
         ))}
 
         {overlays.map((o, i) => (

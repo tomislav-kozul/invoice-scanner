@@ -1,6 +1,7 @@
 // Desni panel: odabir predloška, mapiranje stavke, pregled stavke prije dodavanja.
 import { useEffect, useState } from 'react'
 import { FIELDS, FIELD_BY_KEY, FIELD_TYPES, fieldType } from './fields.js'
+import Icon from '../Icon.jsx'
 
 function FieldRow({ field, active, onSelect, children }) {
   return (
@@ -16,7 +17,7 @@ function DrawToggle({ w }) {
   return (
     <button type="button" className={w.drawMode ? 'on' : ''} onClick={() => w.setDrawMode(!w.drawMode)}
       title="Povuci mišem vlastiti okvir na dokumentu, ako OCR okviri ne odgovaraju">
-      {w.drawMode ? '✏ Crtanje uključeno' : '✏ Nacrtaj okvir'}
+      <Icon name="pencil" size={14} /> {w.drawMode ? 'Crtanje uključeno' : 'Nacrtaj okvir'}
     </button>
   )
 }
@@ -38,16 +39,16 @@ function OptionsEditor({ options, onChange }) {
         <div key={o} className="option-row">
           <span className="option-value">{o}</span>
           {i === 0
-            ? <span className="option-default" title="Ova se uzme ako se ništa ne pročita">zadana</span>
-            : <button type="button" className="link" onClick={() => makeDefault(i)}>postavi kao zadanu</button>}
-          <button type="button" className="link option-del" title="Ukloni vrijednost"
-            onClick={() => onChange(options.filter((_, j) => j !== i))}>✕</button>
+            ? <span className="chip chip-static ok" title="Ova se uzme ako se ništa ne pročita"><Icon name="check" size={12} /> zadana</span>
+            : <button type="button" className="chip" onClick={() => makeDefault(i)}>postavi kao zadanu</button>}
+          <button type="button" className="icon-btn sm danger" title="Ukloni vrijednost"
+            onClick={() => onChange(options.filter((_, j) => j !== i))}><Icon name="x" size={14} /></button>
         </div>
       ))}
       <div className="option-add">
         <input value={text} placeholder="nova vrijednost, npr. B1" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-        <button type="button" onClick={add} disabled={!text.trim()}>+ Dodaj</button>
+        <button type="button" onClick={add} disabled={!text.trim()}><Icon name="plus" size={14} /> Dodaj</button>
       </div>
     </div>
   )
@@ -100,9 +101,9 @@ function MappingForm({ w }) {
             {regs.length > 0 && (
               <span className="field-actions">
                 {regs.length} okv.
-                <button type="button" className="link" title="Dodaj još okvira ovom polju"
-                  onClick={(e) => { e.stopPropagation(); w.setActiveField(f.key) }}>+ dodaj još</button>
-                <button type="button" className="link" onClick={(e) => { e.stopPropagation(); w.clearDraftField(f.key) }}>očisti</button>
+                <button type="button" className="chip" title="Dodaj još okvira ovom polju"
+                  onClick={(e) => { e.stopPropagation(); w.setActiveField(f.key) }}><Icon name="plus" size={12} /> dodaj još</button>
+                <button type="button" className="chip" onClick={(e) => { e.stopPropagation(); w.clearDraftField(f.key) }}><Icon name="x" size={12} /> očisti</button>
               </span>
             )}
             {regs.length > 0 && w.draft.anchorField !== f.key && (
@@ -145,7 +146,7 @@ function OcrNote({ ocr }) {
   if (!ocr || ocr.status === 'ok') return null
   const raw = ocr.raw ? `„${ocr.raw}“` : '(ništa)'
   return ocr.status === 'doubt'
-    ? <div className="ocr-note doubt">⚠ Pročitano {raw}. Provjeri!</div>
+    ? <div className="ocr-note doubt"><Icon name="alert" size={13} /> Pročitano {raw}. Provjeri!</div>
     : <div className="ocr-note">pročitano {raw}</div>
 }
 
@@ -154,9 +155,11 @@ export function PickHint({ w }) {
   const color = FIELD_BY_KEY[w.template?.anchor_field]?.color || '#222'
   return (
     <div className="pick-hint" style={{ borderColor: color }}>
-      👉 Klikni na dokumentu <b style={{ color }}>{w.anchorLabel}</b> prve stavke od koje želiš nastaviti
-      (npr. prve stavke na idućoj stranici).
-      <button type="button" className="link" onClick={w.resetWork}>odustani</button>
+      <div className="pick-text">
+        <Icon name="pointer" size={14} /> Klikni na dokumentu <b style={{ color }}>{w.anchorLabel}</b> prve stavke od koje želiš nastaviti
+        (npr. prve stavke na idućoj stranici).
+      </div>
+      <button type="button" className="pick-cancel" onClick={w.resetWork}>Odustani <kbd>Esc</kbd></button>
     </div>
   )
 }
@@ -180,7 +183,7 @@ function ReviewForm({ w }) {
           <FieldRow key={k} field={f} active={w.correcting && w.activeField === k}
             onSelect={() => w.correcting && w.setActiveField(k)}>
             {w.correcting && (
-              <button type="button" className="link" onClick={(e) => { e.stopPropagation(); w.clearProposalField(k) }}>očisti</button>
+              <button type="button" className="chip" onClick={(e) => { e.stopPropagation(); w.clearProposalField(k) }}><Icon name="x" size={12} /> očisti</button>
             )}
             <input className="field-input" value={p.values[k] || ''} onChange={(e) => w.setValue(k, e.target.value)}
               onClick={(e) => e.stopPropagation()}

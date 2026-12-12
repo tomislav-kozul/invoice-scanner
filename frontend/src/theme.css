@@ -1,0 +1,279 @@
+/* Vizualni sloj: svijetlo, čisto, minimalistički. Raspored je u styles.css, ovdje su samo boje, oblici i tipografija. */
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --border: #e5e9f0;
+  --border-strong: #d5dbe5;
+  --text: #1c2433;
+  --text-2: #5b6678;
+  --text-3: #8b95a7;
+  --accent: #1a7fd4;
+  --accent-hover: #136bb8;
+  --accent-soft: #e7f2fd;
+  --accent-ring: rgba(26, 127, 212, 0.22);
+  --ok: #1f9d64;
+  --ok-soft: #e8f6ef;
+  --bad: #d64545;
+  --bad-soft: #fdeeee;
+  --warn: #b7791f;
+  --warn-soft: #fdf6e7;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12);
+}
+
+body {
+  background: var(--bg); color: var(--text);
+  font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px; -webkit-font-smoothing: antialiased; letter-spacing: -0.005em;
+}
+h1, h2, h3 { color: var(--text); letter-spacing: -0.015em; }
+.muted { color: var(--text-3); }
+.hint { color: var(--text-2); }
+.icon { flex: none; vertical-align: -0.18em; }
+
+/* ---------- osnovni gumbi i polja ---------- */
+button, select, input, .nav-btn, .upload { font-family: inherit; }
+.side button, .settings button, .page-nav button, .pager button, .save-btn, .menu-btn, .gear-btn, .start-over, .nav-btn {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  font-size: 13.5px; font-weight: 500; transition: background .12s, border-color .12s, color .12s, box-shadow .12s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
+.side button:hover:not(:disabled), .settings button:hover:not(:disabled), .page-nav button:hover, .pager button:hover:not(:disabled),
+.save-btn:hover, .nav-btn:hover { background: var(--surface-2); border-color: var(--border-strong); color: var(--text); }
+button:focus-visible, select:focus-visible, input:focus-visible, .nav-btn:focus-within { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+
+.side button.primary, .nav-btn.primary, table.docs .actions .primary {
+  background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+}
+.side button.primary:hover:not(:disabled), .nav-btn.primary:hover, table.docs .actions .primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.side button.primary:disabled { background: var(--border-strong); border-color: var(--border-strong); opacity: 1; }
+.side button.on, .nav-btn.on { background: var(--accent-soft); border-color: #b9dcf9; color: var(--accent-hover); }
+.side button.on:hover, .nav-btn.on:hover { background: #dff0fd; color: var(--accent-hover); }
+.side button.danger-btn { background: var(--surface); color: var(--bad); border-color: #f1c4c4; }
+.side button.danger-btn:hover { background: var(--bad-soft) !important; }
+button.link { color: var(--accent-hover); text-decoration: none; font-weight: 500; display: inline-flex; align-items: center; gap: 3px; }
+button.link:hover { text-decoration: underline; }
+button.link.danger { color: var(--bad); }
+
+select, input[type=text], input:not([type]), .stack input, .field-input, .page-jump input, .option-add input {
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text);
+  padding: 6px 8px; font-size: 13.5px;
+}
+select { padding-right: 6px; cursor: pointer; }
+input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
+input[type=range] { accent-color: var(--accent); }
+kbd { font: 500 10.5px/1 "Segoe UI", system-ui, sans-serif; padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px; opacity: .55; }
+
+/* ---------- paneli ---------- */
+.app { padding: 14px; }
+.side { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+.side h3 { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.side .big-title { font-size: 18px; font-weight: 650; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 12px; }
+.panel-section { border-bottom-color: var(--border); padding-bottom: 14px; margin-bottom: 14px; }
+.notice { background: var(--warn-soft); border: 1px solid #f1dfb5; color: #6b4e16; border-radius: var(--radius-sm); }
+.error { background: var(--bad-soft); color: var(--bad); border: 1px solid #f3cccc; }
+.info, .progress { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.progress-track { background: #edf1f6; height: 6px; border-radius: 3px; }
+.progress-fill { background: var(--accent); }
+.toast { background: #1c2433; border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); font-size: 13px; }
+.big-btn { font-size: 15px !important; padding: 11px !important; border-radius: var(--radius-sm) !important; }
+
+/* ---------- lijevi sidebar ---------- */
+.app-nav { padding: 18px 14px 14px; gap: 6px; }
+.app-nav h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.app-nav .nav-head { margin-bottom: 14px; align-items: center; }
+.app-nav .nav-head .link { color: var(--text-3); padding: 4px !important; border-radius: 6px; }
+.app-nav .nav-head .link:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+.nav-btn { justify-content: flex-start; padding: 9px 12px !important; font-size: 13.5px; }
+.nav-btn:not(.primary):not(.on) { border-color: transparent; background: transparent; color: var(--text-2); }
+.nav-btn:not(.primary):not(.on):hover { background: var(--surface-2); color: var(--text); border-color: transparent; }
+.nav-btn.primary { margin-bottom: 6px; justify-content: center; }
+.nav-btn .push-right { margin-left: auto; }
+.app-nav .hint { font-size: 12px; color: var(--text-3); padding: 0 4px; }
+.app-nav .settings { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; color: var(--text-2); }
+.app-nav .settings .advanced { border-top: 1px solid var(--border); }
+.app-nav .settings button:not(.link) { padding: 8px !important; }
+.app-nav .nav-brand { color: var(--text-3); }
+.app-nav.collapsed, .list-collapsed { color: var(--text-2); }
+.app-nav.collapsed:hover, .list-collapsed:hover { color: var(--accent-hover); }
+.brand img { opacity: .45; }
+
+/* ---------- ⓘ objašnjenja ---------- */
+.info-dot { border: 1.25px solid var(--text-3); color: var(--text-3); width: 15px; height: 15px; font: 600 9.5px/1 "Segoe UI", system-ui, sans-serif; }
+.info-dot:hover, .info-dot.open { background: var(--accent); border-color: var(--accent); color: #fff; }
+.info-pop { background: #1c2433; border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); font: 12.5px/1.5 "Segoe UI", system-ui, sans-serif; padding: 10px 12px; }
+
+/* ---------- traka iznad dokumenta ---------- */
+.doc-toolbar { background: var(--bg); padding: 2px 0 10px; }
+.doc-bar .doc-name b { font-size: 16px; font-weight: 650; letter-spacing: -0.015em; }
+.doc-name .muted { font-size: 12.5px; }
+.step { background: var(--surface); border: 1px solid var(--border); color: var(--text-2); border-radius: 999px; padding: 4px 12px 4px 4px; font-weight: 500; box-shadow: var(--shadow); }
+.step:hover:not(:disabled) { border-color: var(--border-strong); }
+.step-n { background: #eef1f5; color: var(--text-2); width: 20px; height: 20px; font-size: 11px; }
+.step.done { border-color: #bfe6d3; color: var(--ok); }
+.step.done .step-n { background: var(--ok); color: #fff; }
+.step-arrow { color: var(--border-strong); display: inline-flex; }
+.sum-check { background: #eef1f5; color: var(--text-2); border-radius: 999px; padding: 3px 9px; display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.sum-check.ok { background: var(--ok-soft); color: var(--ok); }
+.sum-check.bad { background: var(--bad-soft); color: var(--bad); }
+.save-btn { padding: 7px 12px; }
+.export-btn, button.export-btn { background: var(--ok); border-radius: var(--radius-sm); font-weight: 600; font-size: 13.5px; padding: 8px 14px;
+  display: inline-flex; align-items: center; gap: 7px; box-shadow: 0 1px 2px rgba(31, 157, 100, .25); }
+.export-btn:hover, button.export-btn:hover { background: #188553; }
+.doc-actions .saved { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); }
+
+.page-nav { gap: 4px; color: var(--text-3); }
+.page-nav button { min-width: 30px; height: 28px; padding: 0 8px; font-size: 12.5px; border-color: var(--border); color: var(--text-2); }
+.page-nav button.on, .page-nav button.done.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.page-nav button.done { background: var(--ok-soft); border-color: #c4e8d6; color: var(--ok); }
+.page-nav .zoom { gap: 0; margin-left: 12px; }
+.page-nav .zoom button { border-radius: 0; margin-left: -1px; }
+.page-nav .zoom button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.page-nav .zoom button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.page-jump { gap: 4px; }
+.page-jump input { width: 56px; height: 28px; box-sizing: border-box; padding: 0 8px; font-size: 12.5px; }
+
+/* ---------- dokument ---------- */
+.page-title { color: var(--text-3); font-size: 12px; margin-bottom: 6px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.page-done { color: var(--ok); display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
+.page-canvas { border-radius: 4px; box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 0 0 1px rgba(16, 24, 40, .04); overflow: hidden; }
+.block:hover { background: rgba(26, 127, 212, 0.13); border-color: var(--accent); }
+.done-mark { color: var(--ok); }
+.empty-drop { border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-2); padding: 70px 20px; }
+.drop-overlay { background: rgba(26, 127, 212, 0.08); border: 2px dashed var(--accent); color: var(--accent-hover); border-radius: 14px; inset: 8px; }
+.resizer:hover::after, body.resizing .resizer::after { background: var(--accent); }
+
+/* ---------- zaglavlje, polja, stavke ---------- */
+.ok-badge { color: var(--ok); display: inline-flex; align-items: center; gap: 3px; }
+.header-summary { background: var(--ok-soft); border-color: #cdeadb; border-radius: var(--radius-sm); padding: 8px 10px; color: var(--text); }
+.field-row { background: var(--surface-2); border-radius: var(--radius-sm); padding: 7px 8px; border-left-width: 3px; margin-bottom: 5px; }
+.field-row:hover { background: #f2f5f9; }
+.field-input { border-width: 1.5px; }
+.ocr-note { color: var(--text-3); }
+.ocr-note.doubt { color: var(--bad); display: flex; align-items: center; gap: 4px; }
+.options-editor { border-color: var(--border); border-radius: var(--radius-sm); }
+.option-row { border-bottom-color: var(--border); }
+.option-default { color: var(--ok); }
+.pick-hint { border-width: 1.5px; border-radius: var(--radius-sm); background: var(--warn-soft); }
+.items li { border-color: var(--border); border-radius: var(--radius-sm); padding: 8px 10px; transition: background .1s, border-color .1s; }
+.items li:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.items li.editing { outline: 2px solid var(--accent); outline-offset: -1px; }
+.item-page, .item-nums { color: var(--text-3); }
+.item-desc { color: var(--text); }
+.items li button.link.danger { opacity: .5; } .items li:hover button.link.danger { opacity: 1; }
+.sum-box { background: var(--surface-2); border-color: var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+.sum-box.ok { background: var(--ok-soft); border-color: #cdeadb; }
+.sum-box.bad { background: var(--bad-soft); border-color: #f3cccc; }
+.sum-box .sum-state { display: flex !important; align-items: center; gap: 4px; }
+.sum-box.ok .sum-state { color: var(--ok); } .sum-box.bad .sum-state, .sum-box .sum-diff { color: var(--bad); }
+
+/* ---------- učitani računi ---------- */
+.modal-backdrop { background: rgba(28, 36, 51, 0.35); backdrop-filter: blur(2px); }
+.modal { border-radius: 14px; box-shadow: var(--shadow-lg); padding: 20px 24px; }
+.modal-head h2 { font-size: 18px; font-weight: 650; }
+.modal .close { color: var(--text-3); border-radius: 6px; padding: 4px; display: inline-flex; }
+.modal .close:hover { background: var(--surface-2); color: var(--text); }
+table.docs th { color: var(--text-3); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; border-bottom-color: var(--border); padding: 8px 10px; }
+table.docs td { border-bottom-color: #f0f2f6; padding: 10px; }
+table.docs tr:hover td { background: var(--surface-2); }
+table.docs tr.current td { background: var(--accent-soft); }
+table.docs .actions a { color: var(--ok); border-color: #c4e8d6; border-radius: 6px; font-weight: 500; }
+table.docs .actions a:hover { background: var(--ok-soft); }
+table.docs .actions .primary { border-radius: 6px; font-size: 13px; }
+.status { border-radius: 999px; font-weight: 500; background: #eef1f5; color: var(--text-2); }
+.status.u-tijeku { background: var(--warn-soft); color: var(--warn); }
+.status.izvezeno { background: var(--ok-soft); color: var(--ok); }
+.pager button { border-color: var(--border); }
+.app-nav .nav-btn { justify-content: flex-start; }
+.app-nav .nav-btn.primary { justify-content: center; }
+.app-nav .nav-btn:not(.primary):not(.on) { border-color: transparent; background: transparent; color: var(--text-2); }
+.app-nav .nav-btn:not(.primary):not(.on):hover { background: var(--surface-2); color: var(--text); }
+.app-nav .nav-head .link { border: none !important; background: none; }
+.step:disabled { opacity: 1; cursor: default; }
+
+/* ---- dorade ---- */
+/* kvačica: vlastiti izgled, plava podloga i bijela kvačica */
+input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--border-strong);
+  border-radius: 4px; background: var(--surface); display: inline-grid; place-content: center; cursor: pointer; flex: none; transition: background .1s, border-color .1s; }
+input[type=checkbox]::after { content: ''; width: 9px; height: 5px; border: 2px solid #fff; border-top: none; border-right: none;
+  transform: rotate(-45deg) translate(1px, -1px); opacity: 0; }
+input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:checked::after { opacity: 1; }
+input[type=checkbox]:disabled { opacity: .5; cursor: default; }
+
+/* gornji redak u svom okviru */
+.doc-toolbar { top: 0; padding: 0 0 10px; background: var(--bg); }
+.doc-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 14px; box-sizing: border-box; }
+
+/* "Uredi zaglavlje" ispod zelenog okvira */
+.header-edit { margin-top: 8px; width: 100%; }
+
+/* prečaci (kbd) u gumbima: centrirani; u plavom gumbu bijeli, u ostalima tamniji */
+kbd { display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 3px 5px; margin-left: 2px; vertical-align: middle; }
+.side button.primary kbd, .nav-btn.primary kbd { color: #fff; border-color: rgba(255, 255, 255, .85); opacity: 1; }
+.side button:not(.primary) kbd { color: var(--text-2); border-color: var(--text-3); opacity: 1; }
+
+/* skriveni popis stavki: bez trake za pomicanje */
+.list-collapsed, .app-nav.collapsed { overflow: hidden !important; }
+/* klizač (Min. pouzdanost): bijela staza s tankim rubom, plavi kružić */
+input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; background: #fff; border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--accent); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--accent); }
+input[type=range]::-moz-range-track { background: #fff; height: 6px; border-radius: 999px; }
+.app-nav h1 { font-size: 21px; }
+/* žuti okvir "Odaberi šifru": tekst, pa Odustani u svom redu */
+.pick-hint { display: flex; flex-direction: column; gap: 8px; }
+.pick-cancel { align-self: stretch; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 6px 10px; font: 500 13px inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text); }
+.pick-cancel:hover { background: var(--surface-2); }
+.pick-cancel kbd { color: var(--text-2); border-color: var(--text-3); opacity: 1; }
+/* male akcije u polju (dodaj još, očisti) kao uredni "chip" gumbi */
+.side button.chip, button.chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px !important; font-size: 12px; font-weight: 500;
+  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text-2); cursor: pointer; line-height: 1; }
+.side button.chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-hover); background: var(--accent-soft); }
+.field-actions { display: flex; align-items: center; gap: 6px; color: var(--text-3); }
+.field-row > button.chip { margin-left: auto; }
+/* sidro: kružić i tekst u istoj ravnini */
+.anchor-radio { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text-2); line-height: 1; }
+.anchor-radio input[type=radio] { margin: 0; width: 14px; height: 14px; accent-color: var(--accent); }
+/* klizač: povučeni dio plav, ostatak bijeli */
+input[type=range] { background: linear-gradient(to right, var(--accent) 0 var(--fill, 0%), #fff var(--fill, 0%) 100%); }
+input[type=range]::-moz-range-progress { background: var(--accent); height: 6px; border-radius: 999px; }
+/* mali gumb samo s ikonom (sakrij izbornik / popis stavki) */
+.side button.icon-btn { width: 28px; height: 28px; padding: 0 !important; border: 1px solid transparent; background: transparent; color: var(--text-3);
+  border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.side button.icon-btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+.list-head { align-items: center; }
+/* ---- usklađeni mali gumbi ---- */
+.chip-static { cursor: default !important; }
+.chip.ok, .side .chip.ok { border-color: #c4e8d6; background: var(--ok-soft); color: var(--ok); }
+.settings button.chip, .app-nav .settings button.chip { width: auto !important; align-self: flex-start; padding: 0 10px !important; height: 24px; }
+.option-row { gap: 6px; padding: 5px 0; }
+.option-add button { display: inline-flex; align-items: center; gap: 4px; }
+.side button.icon-btn.sm { width: 22px; height: 22px; }
+.side button.icon-btn.danger:hover:not(:disabled) { color: var(--bad); background: var(--bad-soft); border-color: #f3cccc; }
+.items li button.icon-btn { opacity: .55; } .items li:hover button.icon-btn { opacity: 1; }
+.pager button { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: var(--radius-sm); color: var(--text-2); font-weight: 500; }
+.pager button .dbl { margin-left: -9px; }
+table.docs .actions a { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; box-sizing: border-box; }
+table.docs .actions .primary { height: 26px; padding: 0 12px; }
+span.chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 500; border: 1px solid; border-radius: 999px; box-sizing: border-box; }
+/* ---- ništa ne izlazi iz okvira: flex djeca se smiju suziti ---- */
+.side, .side * { min-width: 0; }
+.side select, .side input:not([type=checkbox]):not([type=radio]):not([type=range]) { max-width: 100%; box-sizing: border-box; }
+.field-row > *, .type-picker, .options-editor, .option-add, .option-row, .type-select { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.type-select select { flex: 1 1 0; width: 0; min-width: 0; }
+.option-add input { flex: 1 1 0; width: 0; min-width: 0; }
+.option-add button { flex: none; }
+.option-row .option-value { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option-row > button, .option-row > span.chip { flex: none; }
+.options-title { overflow-wrap: anywhere; }
+.side .row > button, .side .row > label.nav-btn { min-width: 0; white-space: normal; }
+.field-value, .item-desc, .header-summary span { overflow-wrap: anywhere; }
+/* gornji redak kod scrollanja ostaje na istom razmaku od vrha kao bočni paneli */
+.doc-toolbar { top: 0; margin-top: -14px; padding-top: 14px; }
+.side { top: 14px; max-height: calc(100vh - 28px); } .app-nav:not(.collapsed), .app-nav.collapsed { height: calc(100vh - 28px); }

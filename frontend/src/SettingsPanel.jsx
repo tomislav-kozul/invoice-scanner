@@ -1,6 +1,7 @@
 // Postavke OCR-a. Vrijede samo za skenirane stranice (tekstualni PDF se ne OCR-a).
 // Otvaraju se gumbom ⚙ u gornjem retku; rijetko mijenjane postavke su pod "Napredno".
 import { useRef, useState } from 'react'
+import Icon from './Icon.jsx'
 
 export const SETTINGS_VERSION = 2 // povećaj kad se promijeni zadana vrijednost koju treba primijeniti svima
 
@@ -77,11 +78,11 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
       </span>
 
       <button type="button" onClick={onReprocess} disabled={!canReprocess || busy}>Obradi ponovno</button>
-      <button type="button" className="link" onClick={() => onChange(DEFAULT_SETTINGS)}>Vrati zadano</button>
+      <button type="button" className="chip" onClick={() => onChange(DEFAULT_SETTINGS)}>Vrati zadano</button>
 
       <div className="advanced">
         <button type="button" className="link advanced-title" onClick={() => setAdvanced(!advanced)}>
-          {advanced ? '▾' : '▸'} Napredno
+          <Icon name={advanced ? 'chevronDown' : 'chevronRight'} size={14} /> Napredno
         </button>
         {advanced && (
           <>
@@ -94,6 +95,7 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
             <span className="setting">
               <label>Min. pouzdanost: <b>{settings.min_conf}%</b>{' '}
                 <input type="range" min="0" max="95" step="5" value={settings.min_conf}
+                  style={{ '--fill': `${(settings.min_conf / 95) * 100}%` }}
                   onChange={(e) => set('min_conf', Number(e.target.value))} />
               </label>
               <Info text="OCR za svaku riječ procijeni koliko je siguran (0–100 %). Riječi ispod ovog postotka se ne prikazuju. 0 % = prikaži sve (preporučeno): bolje je vidjeti krivo pročitanu riječ nego nikakvu." />
