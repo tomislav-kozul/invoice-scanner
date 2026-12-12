@@ -229,6 +229,7 @@ function useShortcuts(w, hasDoc) {
       } else if (e.key === 'Enter' && w.mode === 'review' && w.proposal) {
         // Enter na gumbu ga klikne (npr. Preskoči), pa se tada ne dodaje stavka
         if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return
+        if (e.target.closest?.('.big-section')) return // Enter u polju zaglavlja ne dodaje stavku
         e.preventDefault()
         if (!w.reading) w.confirmItem()
       } else if (e.key === 'Escape' && (w.mode === 'review' || w.mode === 'pick')) {
@@ -240,10 +241,12 @@ function useShortcuts(w, hasDoc) {
   })
 }
 
-export default function ItemPanel({ w, hasDoc }) {
+export default function ItemPanel({ w, hasDoc, header }) {
   useShortcuts(w, hasDoc)
   return (
     <aside className="side right">
+      {header}
+      <h2 className="big-title">Stavke</h2>
       <div className="panel-section">
         <h3>Predložak stavki</h3>
         <select value={w.templateId || ''} onChange={(e) => w.selectTemplate(e.target.value)} disabled={w.mode === 'map'}>

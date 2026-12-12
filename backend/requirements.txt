@@ -7,3 +7,4 @@ opencv-python-headless==4.10.*
 numpy==2.*
 pytesseract==0.3.*
 pillow==11.*
+openpyxl==3.1.*

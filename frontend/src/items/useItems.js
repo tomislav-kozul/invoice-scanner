@@ -1,7 +1,7 @@
 // Stanje i logika mapiranja stavki: predlošci, mapiranje, pregled stavke, popis dodanih stavki.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as api from '../api.js'
-import { DEFAULT_ANCHOR, FIELD_BY_KEY, fieldType } from './fields.js'
+import { DEFAULT_ANCHOR, FIELD_BY_KEY, HEADER_FIELDS, fieldType } from './fields.js'
 import {
   anchorWordInRegion, applyTemplate, buildTemplate, findFirstAnchor, findNextAnchor,
   pageWords, templateFromProposal, textInRegions,
@@ -33,6 +33,10 @@ export default function useItems(doc, notify) {
   const [notice, setNotice] = useState(null)
   const [editingTemplateId, setEditingTemplateId] = useState(null)
   const [reading, setReading] = useState(false) // ponovno čitanje polja u tijeku
+  // zaglavlje računa: polje -> {value, page, bbox}
+  const [header, setHeader] = useState({})
+  const [headerField, setHeaderFieldState] = useState(null) // polje zaglavlja koje se popunjava klikom
+  const [headerCollapsed, setHeaderCollapsed] = useState(false)
   const loadedFor = useRef(null)
 
   const template = useMemo(() => templates.find((t) => t.id === templateId) || null, [templates, templateId])
@@ -46,10 +50,15 @@ export default function useItems(doc, notify) {
     resetWork()
     setItems([])
     setCursor(null)
+    setHeader({})
+    setHeaderFieldState(null)
+    setHeaderCollapsed(false)
     if (!doc) return
     api.getItems(doc.id).then((saved) => {
       setItems(saved.items || [])
       setCursor(saved.cursor || null)
+      setHeader(saved.header || {})
+      setHeaderCollapsed(HEADER_FIELDS.every((f) => saved.header?.[f.key]?.value))
       if (saved.template_id) setTemplateId(saved.template_id)
       loadedFor.current = doc.id
     }).catch((e) => notify(e.message))
@@ -57,8 +66,34 @@ export default function useItems(doc, notify) {
 
   useEffect(() => {
     if (!doc || loadedFor.current !== doc.id) return
-    api.saveItems(doc.id, { template_id: templateId, items, cursor }).catch((e) => notify(e.message))
-  }, [items, cursor, templateId])
+    api.saveItems(doc.id, { template_id: templateId, items, cursor, header }).catch((e) => notify(e.message))
+  }, [items, cursor, templateId, header])
+
+  // ---------------- zaglavlje ----------------
+  function setHeaderField(key) {
+    if (key) { setActiveField(null); setDrawMode(false) } // klik na dokument sad ide u zaglavlje
+    setHeaderFieldState(key)
+  }
+
+  function setHeaderValue(key, entry) {
+    setHeader((h) => {
+      const next = { ...h }
+      if (entry) next[key] = entry
+      else delete next[key]
+      return next
+    })
+  }
+
+  /** Klik na okvir dok je odabrano polje zaglavlja: upiši tekst i prijeđi na iduće prazno polje. */
+  function headerFromBlock(pageIndex, bbox, text) {
+    const key = headerField
+    const next = { ...header, [key]: { value: text.replace(/\s*\n\s*/g, ' ').trim(), page: pageIndex, bbox } }
+    setHeader(next)
+    const i = HEADER_FIELDS.findIndex((f) => f.key === key)
+    const empty = [...HEADER_FIELDS.slice(i + 1), ...HEADER_FIELDS.slice(0, i)].find((f) => !next[f.key]?.value)
+    setHeaderFieldState(empty ? empty.key : null)
+    if (!empty) setHeaderCollapsed(true) // sve popunjeno: skupi zaglavlje
+  }
 
   // nova stavka za pregled: pomakni dokument do nje
   useEffect(() => {
@@ -321,6 +356,7 @@ export default function useItems(doc, notify) {
   }, [doc, draft])
 
   return {
+    header, headerField, setHeaderField, setHeaderValue, headerFromBlock, headerCollapsed, setHeaderCollapsed,
     reading, anchorAcc, anchorLabel, editingTemplateId, startEditTemplate, deleteTemplate,
     templates, template, templateId, selectTemplate, mode, draft, setDraft, draftValues, activeField, setActiveField,
     drawMode, setDrawMode, correcting, setCorrecting, items, cursor, proposal, editingId, notice, setNotice,

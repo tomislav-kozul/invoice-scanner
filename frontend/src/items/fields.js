@@ -32,3 +32,17 @@ export function fieldType(template, key) {
   if (t?.type) return { type: t.type, options: t.options || [] }
   return { type: SUGGESTED[key] || 'text', options: [] }
 }
+
+// Polja zaglavlja računa (generička, isto za sve dobavljače). Kasnije se usklađuju s OperaOpus uvozom.
+export const HEADER_FIELDS = [
+  { key: 'dobavljac', label: 'Dobavljač' },
+  { key: 'oib', label: 'OIB / PDV broj dobavljača' },
+  { key: 'broj_racuna', label: 'Broj računa' },
+  { key: 'datum_racuna', label: 'Datum računa' },
+  { key: 'datum_dospijeca', label: 'Datum dospijeća' },
+  { key: 'valuta', label: 'Valuta' },
+  { key: 'osnovica', label: 'Osnovica (bez PDV-a)' },
+  { key: 'pdv', label: 'Iznos PDV-a' },
+  { key: 'ukupno', label: 'Ukupno za platiti' },
+]
+export const HEADER_COLOR = '#0b7a75'

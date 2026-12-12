@@ -4,8 +4,9 @@ import PageView from './PageView.jsx'
 import SettingsPanel, { DEFAULT_SETTINGS } from './SettingsPanel.jsx'
 import ItemPanel, { PickHint } from './items/ItemPanel.jsx'
 import ItemsList from './items/ItemsList.jsx'
+import HeaderPanel from './header/HeaderPanel.jsx'
 import useItems from './items/useItems.js'
-import { FIELD_BY_KEY } from './items/fields.js'
+import { FIELD_BY_KEY, HEADER_COLOR, HEADER_FIELDS } from './items/fields.js'
 
 function loadSettings() {
   try {
@@ -110,6 +111,7 @@ export default function App() {
 
   // klik na okvir bloka: u mapiranju/ispravljanju/odabiru sidra ide u stavke, inače kopira tekst
   function onBlockClick(pageIndex, block) {
+    if (w.headerField) return w.headerFromBlock(pageIndex, block.bbox, block.text)
     if (!w.handleRegion(pageIndex, block.bbox)) copyBlock(block)
   }
 
@@ -124,8 +126,15 @@ export default function App() {
       regions = w.proposal.regions
       anchorField = w.template?.anchor_field
     }
-    if (!regions) return []
     const out = []
+    // okviri zaglavlja (dok je zaglavlje otvoreno)
+    if (!w.headerCollapsed) {
+      for (const f of HEADER_FIELDS) {
+        const e = w.header[f.key]
+        if (e?.bbox && e.page === pageIndex) out.push({ bbox: e.bbox, color: HEADER_COLOR, label: f.label })
+      }
+    }
+    if (!regions) return out
     for (const [key, list] of Object.entries(regions)) {
       list.forEach((bbox, i) => {
         const isAnchor = key === anchorField && i === 0
@@ -175,6 +184,8 @@ export default function App() {
             {doc.pages.reduce((n, p) => n + p.blocks.length, 0)} blokova · obrada {doc.seconds}s
           </span>
         )}
+        <a className={`export-btn${doc ? '' : ' disabled'}`} href={doc ? `/api/documents/${doc.id}/export.xlsx` : undefined}
+          title="Preuzmi Excel: 1. list zaglavlje, 2. list stavke">⬇ Export u Excel</a>
       </header>
 
       <SettingsPanel settings={settings} onChange={setSettings} onReprocess={onReprocess}
@@ -193,7 +204,7 @@ export default function App() {
           drawMode={w.drawMode} onDraw={(pi, bbox) => w.handleRegion(pi, bbox)} />
       ))}
       </main>
-      <ItemPanel w={w} hasDoc={!!doc} />
+      <ItemPanel w={w} hasDoc={!!doc} header={<HeaderPanel w={w} hasDoc={!!doc} />} />
 
       {toast && <div className="toast">{toast}</div>}
     </div>

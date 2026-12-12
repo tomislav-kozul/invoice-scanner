@@ -104,3 +104,14 @@ kbd { font: 11px monospace; padding: 0 4px; border: 1px solid currentColor; bord
 .progress-text { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
 .progress-track { height: 10px; background: #e8ebf5; border-radius: 5px; overflow: hidden; }
 .progress-fill { height: 100%; background: #4363d8; transition: width 0.5s ease; }
+/* velike sekcije desnog panela: Zaglavlje, Stavke */
+.side .big-title { font-size: 19px; margin: 4px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #222; display: flex; align-items: baseline; gap: 8px; }
+.side .big-title small { font-size: 13px; color: #888; font-weight: normal; }
+.big-section { margin-bottom: 16px; }
+.ok-badge { font-size: 13px; color: #2a7; font-weight: 600; }
+.header-summary { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; background: #f3faf6;
+  border: 1px solid #cde8d8; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.export-btn { margin-left: auto; background: #2e9b4f; color: white; padding: 8px 14px; border-radius: 6px; text-decoration: none; font-weight: 600; white-space: nowrap; }
+.export-btn:hover { background: #24803f; }
+.export-btn.disabled { background: #bbb; pointer-events: none; }
+h1, .upload { white-space: nowrap; }

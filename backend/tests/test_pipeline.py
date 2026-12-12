@@ -200,3 +200,23 @@ def test_progress(samples, tmp_path):
     pages = process_pdf(samples / "racun_sken.pdf", tmp_path, on_progress=lambda d, t: calls.append((d, t)))
     n = len(pages)
     assert calls[0] == (0, n) and calls[-1] == (n, n)
+
+
+def test_export_xlsx(samples, tmp_path, monkeypatch):
+    import io
+    from openpyxl import load_workbook
+    import app.main as main
+    monkeypatch.setattr(main, "DOCS_DIR", tmp_path / "docs")
+    client = TestClient(main.app)
+    with open(samples / "racun_tekst.pdf", "rb") as f:
+        doc = client.post("/api/documents", files={"file": ("račun.pdf", f, "application/pdf")}).json()
+    client.put(f"/api/documents/{doc['id']}/items", json={
+        "header": {"broj_racuna": {"value": "R-123"}},
+        "items": [{"page": 0, "values": {"kolicina": "2", "sifra": "066701100", "pdv": "B1"}}]})
+    r = client.get(f"/api/documents/{doc['id']}/export.xlsx")
+    assert r.status_code == 200
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames == ["Zaglavlje", "Stavke"]
+    assert ["Broj računa", "R-123"] in [[c.value for c in row] for row in wb["Zaglavlje"].iter_rows()]
+    row = [c.value for c in wb["Stavke"][2]]
+    assert row[:3] == [1, "2", "066701100"] and row[-1] == 1

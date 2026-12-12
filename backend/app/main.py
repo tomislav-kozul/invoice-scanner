@@ -7,15 +7,17 @@ import os
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 import cv2
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from pydantic import BaseModel, Field, ValidationError
 
+from .export import build_xlsx
 from .pipeline.extract import process_pdf
 from .pipeline.fieldocr import read_fields
 from .pipeline.settings import OcrSettings
@@ -221,6 +223,22 @@ async def read_item_fields(doc_id: str, req: ReadFieldsRequest):
         img = cv2.imread(str(doc_dir / f"page-{req.page}.jpg"), cv2.IMREAD_GRAYSCALE)
     fields = await run_in_threadpool(read_fields, img, req.fields, page.get("words", []), req.types)
     return {"fields": fields}
+
+
+@app.get("/api/documents/{doc_id}/export.xlsx")
+def export_document(doc_id: str):
+    """Excel s podacima dokumenta: 1. list zaglavlje, 2. list stavke."""
+    doc_dir = _doc_dir(doc_id)
+    result = json.loads((doc_dir / "result.json").read_text(encoding="utf-8"))
+    items_path = doc_dir / "items.json"
+    saved = json.loads(items_path.read_text(encoding="utf-8")) if items_path.is_file() else {}
+    filename = result.get("filename", "dokument.pdf")
+    data = build_xlsx(filename, saved)
+    stem = Path(filename).stem or "racun"
+    ascii_name = stem.encode("ascii", "ignore").decode() or "racun"
+    disposition = f'attachment; filename="{ascii_name}.xlsx"; filename*=UTF-8\'\'{quote(stem)}.xlsx'
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": disposition})
 
 
 @app.get("/api/documents/{doc_id}")
