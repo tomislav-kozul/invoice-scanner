@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 class OcrSettings(BaseModel):
     # Riječi s manjom pouzdanošću (0-100) se odbacuju. 0 = zadrži sve.
     min_conf: int = Field(0, ge=0, le=100)
+    # Izravnaj okomite crte tablice (kad je papir u skeneru proklizao, pa su crte nagnute, a retci ravni).
+    deshear: bool = True
     # Prije OCR-a obriši linije tablica (crte kroz brojeve zbunjuju OCR).
     remove_lines: bool = True
     # Kako Tesseract čita stranicu:

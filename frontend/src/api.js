@@ -10,15 +10,16 @@ async function handle(res) {
   return res.json()
 }
 
-export async function uploadPdf(file, settings) {
+export async function uploadPdf(file, settings, job) {
   const form = new FormData()
   form.append('file', file)
   form.append('settings', JSON.stringify(settings))
+  form.append('job', job)
   return handle(await fetch('/api/documents', { method: 'POST', body: form }))
 }
 
-export async function reprocess(docId, settings) {
-  return handle(await fetch(`/api/documents/${docId}/reprocess`, {
+export async function reprocess(docId, settings, job) {
+  return handle(await fetch(`/api/documents/${docId}/reprocess?job=${job}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings),
@@ -39,3 +40,6 @@ export const saveItems = async (docId, payload) => handle(await fetch(`/api/docu
 export const deleteTemplate = async (id) => handle(await fetch(`/api/templates/${id}`, { method: 'DELETE' }))
 export const readFields = async (docId, page, fields, types) =>
   handle(await fetch(`/api/documents/${docId}/read-fields`, json('POST', { page, fields, types })))
+
+// napredak obrade u tijeku: {done, total} stranica
+export const getProgress = async (job) => handle(await fetch(`/api/progress/${job}`))

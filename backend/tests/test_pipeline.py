@@ -177,3 +177,26 @@ def test_lines_split_blocks():
     words = [Word("8", 120, 400, 140, 430, 95), Word("0009803219", 158, 400, 300, 430, 95)]
     assert len(group_words(words, 1000, 1000)) == 1                    # bez crta: razmak je mali, spoji se
     assert len(group_words(words, 1000, 1000, LineSplitter(img))) == 2  # crta ih dijeli
+
+
+def test_deshear():
+    import numpy as np
+    import cv2
+    from app.pipeline.deskew import deshear, detect_shear
+
+    img = np.full((2000, 1500), 255, np.uint8)
+    for x in (200, 700, 1200):  # okomite crte nagnute ~0.8°
+        cv2.line(img, (x, 100), (x + 25, 1900), 0, 3)
+    cv2.line(img, (100, 1000), (1400, 1000), 0, 3)  # vodoravna crta ostaje vodoravna
+    assert 0.6 < detect_shear(img) < 1.0
+    out, angle = deshear(img)
+    assert abs(detect_shear(out)) < 0.1
+    rows = np.nonzero((out[:, 300:1100] < 128).mean(axis=1) > 0.9)[0]
+    assert len(rows) and rows.max() - rows.min() < 6  # vodoravna crta i dalje ravna
+
+
+def test_progress(samples, tmp_path):
+    calls = []
+    pages = process_pdf(samples / "racun_sken.pdf", tmp_path, on_progress=lambda d, t: calls.append((d, t)))
+    n = len(pages)
+    assert calls[0] == (0, n) and calls[-1] == (n, n)

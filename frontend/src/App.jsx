@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getDocument, reprocess, uploadPdf } from './api.js'
+import { getDocument, getProgress, reprocess, uploadPdf } from './api.js'
 import PageView from './PageView.jsx'
 import SettingsPanel, { DEFAULT_SETTINGS } from './SettingsPanel.jsx'
 import ItemPanel, { PickHint } from './items/ItemPanel.jsx'
@@ -33,9 +33,28 @@ async function copyText(text) {
   if (!ok) throw new Error('copy failed')
 }
 
+/** Traka napretka obrade: koliko je stranica gotovo. */
+function ProgressBar({ progress }) {
+  const total = progress?.total || 0
+  const done = progress?.done || 0
+  const pct = total ? Math.round((done / total) * 100) : 0
+  return (
+    <div className="progress">
+      <div className="progress-text">
+        {total
+          ? (done < total ? `Obrađujem stranicu ${done + 1} od ${total}…` : 'Završavam…')
+          : 'Pripremam dokument…'}
+        <b>{pct}%</b>
+      </div>
+      <div className="progress-track"><div className="progress-fill" style={{ width: `${pct}%` }} /></div>
+    </div>
+  )
+}
+
 export default function App() {
   const [doc, setDoc] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [progress, setProgress] = useState(null) // {done, total} stranica dok traje obrada
   const [error, setError] = useState(null)
   const [toast, setToast] = useState(null)
   const [settings, setSettings] = useState(loadSettings)
@@ -52,13 +71,21 @@ export default function App() {
   async function run(action) {
     setLoading(true)
     setError(null)
+    // oznaka posla: po njoj se pita poslužitelj koliko je stranica gotovo (traka napretka)
+    const job = crypto.randomUUID()
+    setProgress(null)
+    const timer = setInterval(() => {
+      getProgress(job).then((p) => p.total && setProgress(p)).catch(() => {})
+    }, 700)
     try {
-      const result = await action()
+      const result = await action(job)
       setDoc(result)
       window.history.replaceState(null, '', `?doc=${result.id}`)
     } catch (err) {
       setError(err.message)
     } finally {
+      clearInterval(timer)
+      setProgress(null)
       setLoading(false)
     }
   }
@@ -67,11 +94,11 @@ export default function App() {
     const file = e.target.files?.[0]
     if (!file) return
     setDoc(null)
-    await run(() => uploadPdf(file, settings))
+    await run((job) => uploadPdf(file, settings, job))
     e.target.value = ''
   }
 
-  const onReprocess = () => run(() => reprocess(doc.id, settings))
+  const onReprocess = () => run((job) => reprocess(doc.id, settings, job))
 
   function notify(msg) {
     setToast(msg)
@@ -154,7 +181,7 @@ export default function App() {
         canReprocess={!!doc} busy={loading} />
 
       {error && <div className="error">{error}</div>}
-      {loading && <div className="info">Obrađujem… skeniranje traje nekoliko sekundi po stranici.</div>}
+      {loading && <ProgressBar progress={progress} />}
       {!doc && !loading && !error && (
         <div className="info">Učitaj PDF. Klik na obojeni okvir kopira njegov tekst.</div>
       )}

@@ -2,6 +2,7 @@
 
 export const DEFAULT_SETTINGS = {
   min_conf: 0,
+  deshear: true,
   remove_lines: true,
   split_at_lines: true,
   psm: 3,
@@ -23,10 +24,10 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
     <fieldset className="settings" disabled={busy}>
       <legend>Postavke prepoznavanja (za skenove)</legend>
 
-      <label title="Riječi u koje je OCR manje siguran od ovog postotka se ne prikazuju. 0 = prikaži sve.">
-        Min. pouzdanost: <b>{settings.min_conf}%</b>
-        <input type="range" min="0" max="95" step="5" value={settings.min_conf}
-          onChange={(e) => set('min_conf', Number(e.target.value))} />
+      <label title="Ako su okomite crte tablice nagnute (papir je u skeneru proklizao), a retci ravni, izravna ih. Postojeće poravnanje redaka radi uvijek.">
+        <input type="checkbox" checked={settings.deshear ?? true}
+          onChange={(e) => set('deshear', e.target.checked)} />
+        Izravnaj okomite crte
       </label>
 
       <label title="Prije čitanja obriše crte tablice, da ne prolaze kroz brojeve i slova.">
@@ -47,13 +48,6 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
         Popravi brojeve
       </label>
 
-      <label title="Kako OCR gleda raspored teksta na stranici.">
-        Način čitanja:{' '}
-        <select value={settings.psm} onChange={(e) => set('psm', Number(e.target.value))}>
-          {PSM_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </select>
-      </label>
-
       <label title="Veća rezolucija bolje čita sitna slova, ali je sporija.">
         Rezolucija:{' '}
         <select value={settings.dpi} onChange={(e) => set('dpi', Number(e.target.value))}>
@@ -67,6 +61,23 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
       <button type="button" className="link" onClick={() => onChange(DEFAULT_SETTINGS)}>
         Vrati zadano
       </button>
+
+      <div className="advanced">
+        <span className="advanced-title">Napredno:</span>
+        <label title="Riječi u koje je OCR manje siguran od ovog postotka se ne prikazuju. 0 = prikaži sve.">
+        Min. pouzdanost: <b>{settings.min_conf}%</b>
+        <input type="range" min="0" max="95" step="5" value={settings.min_conf}
+          onChange={(e) => set('min_conf', Number(e.target.value))} />
+        </label>
+
+        <label title="Kako OCR gleda raspored teksta na stranici.">
+        Način čitanja:{' '}
+        <select value={settings.psm} onChange={(e) => set('psm', Number(e.target.value))}>
+          {PSM_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        </select>
+        </label>
+
+      </div>
     </fieldset>
   )
 }

@@ -12,7 +12,7 @@ import pypdfium2 as pdfium
 import pytesseract
 
 from .cleanup import LineSplitter, fix_number, remove_table_lines
-from .deskew import straighten
+from .deskew import deshear, straighten
 from .grouping import group_words
 from .models import PageResult, Word
 from .settings import OcrSettings
@@ -62,15 +62,20 @@ def _words_from_ocr(gray: np.ndarray, s: OcrSettings) -> list[Word]:
     return words
 
 
-def process_pdf(pdf_path: Path, out_dir: Path, settings: OcrSettings | None = None) -> list[PageResult]:
-    """Obradi cijeli PDF. Slike stranica spremi u out_dir kao page-<n>.jpg."""
+def process_pdf(pdf_path: Path, out_dir: Path, settings: OcrSettings | None = None,
+                on_progress=None) -> list[PageResult]:
+    """Obradi cijeli PDF. Slike stranica spremi u out_dir kao page-<n>.jpg.
+    on_progress(gotovo, ukupno) se pozove prije svake stranice i na kraju (za traku napretka)."""
     s = settings or OcrSettings()
     out_dir.mkdir(parents=True, exist_ok=True)
     results: list[PageResult] = []
 
     pdf = pdfium.PdfDocument(str(pdf_path))
     with pdfplumber.open(str(pdf_path)) as plumber:
+        total = len(plumber.pages)
         for i, plumber_page in enumerate(plumber.pages):
+            if on_progress:
+                on_progress(i, total)
             text = plumber_page.extract_text() or ""
             has_text = len(text.strip()) >= MIN_TEXT_CHARS
 
@@ -78,10 +83,13 @@ def process_pdf(pdf_path: Path, out_dir: Path, settings: OcrSettings | None = No
                 img = _render(pdf, i, DISPLAY_DPI)
                 h, w = img.shape
                 words = _words_from_pdf_text(plumber_page, w, h)
-                source, rotation = "text", 0.0
+                source, rotation, shear = "text", 0.0, 0.0
             else:
                 img = _render(pdf, i, s.dpi)
                 img, rotation = straighten(img)
+                shear = 0.0
+                if s.deshear:
+                    img, shear = deshear(img)
                 h, w = img.shape
                 ocr_img = remove_table_lines(img) if s.remove_lines else img
                 words = _words_from_ocr(ocr_img, s)
@@ -90,11 +98,13 @@ def process_pdf(pdf_path: Path, out_dir: Path, settings: OcrSettings | None = No
             log.info("Stranica %d: %s, %d riječi, rotacija %.2f°", i + 1, source, len(words), rotation)
             cv2.imwrite(str(out_dir / f"page-{i}.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 85])
             results.append(PageResult(
-                index=i, width=w, height=h, source=source, rotation=rotation,
+                index=i, width=w, height=h, source=source, rotation=rotation, shear=shear,
                 blocks=group_words(words, w, h, LineSplitter(img) if s.split_at_lines else None),
                 words=[{"text": wd.text,
                         "bbox": [round(wd.x0 / w, 5), round(wd.y0 / h, 5), round(wd.x1 / w, 5), round(wd.y1 / h, 5)],
                         "conf": round(wd.conf, 1)} for wd in words if wd.text.strip()],
             ))
     pdf.close()
+    if on_progress:
+        on_progress(len(results), len(results))
     return results

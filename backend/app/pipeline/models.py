@@ -49,6 +49,7 @@ class PageResult:
     source: str  # "text" (PDF ima tekst) ili "ocr" (skenirano)
     rotation: float  # koliko je stupnjeva stranica zarotirana (deskew + orijentacija)
     blocks: list[Block] = field(default_factory=list)
+    shear: float = 0.0  # za koliko su stupnjeva izravnane okomite crte tablice
     # pojedinačne riječi (normalizirano 0-1); koriste se za izrezivanje polja stavki po predlošku
     words: list[dict] = field(default_factory=list)
 
@@ -59,6 +60,7 @@ class PageResult:
             "height": self.height,
             "source": self.source,
             "rotation": round(self.rotation, 2),
+            "shear": round(self.shear, 2),
             "blocks": [b.to_dict() for b in self.blocks],
             "words": self.words,
         }

@@ -30,7 +30,7 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
   return (
     <section className="page" id={`page-${page.index}`}>
       <div className="page-title">
-        Stranica {page.index + 1} · {page.source === 'ocr' ? `skenirano (OCR), ispravljeno ${page.rotation}°` : 'tekstualni PDF'}
+        Stranica {page.index + 1} · {page.source === 'ocr' ? `skenirano (OCR), ispravljeno ${page.rotation}°${page.shear ? `, crte izravnane ${page.shear}°` : ''}` : 'tekstualni PDF'}
         {' '}· {page.blocks.length} blokova
       </div>
       <div className={`page-canvas${dimBlocks ? ' dim' : ''}`} ref={canvasRef}>

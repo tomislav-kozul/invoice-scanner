@@ -84,3 +84,43 @@ def straighten(gray: np.ndarray, use_osd: bool = True) -> tuple[np.ndarray, floa
         gray = _rotate(gray, skew)
         total += skew
     return gray, total
+
+
+def detect_shear(gray: np.ndarray) -> float | None:
+    """Nagib okomitih crta tablice u stupnjevima (+ = crta ide udesno prema dnu), ili None ako ih nema.
+
+    Kad papir u skeneru malo prokliže, retci su ravni, a okomite crte nagnute (stranica je
+    "paralelogram"). To se ne ispravlja rotacijom nego vodoravnim pomakom (shear).
+    """
+    from .cleanup import line_masks  # izbjegni kružni import
+
+    h = gray.shape[0]
+    _, vert = line_masks(gray)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(vert)
+    angles, weights = [], []
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_HEIGHT] < h * 0.15:
+            continue  # samo duge crte
+        ys, xs = np.nonzero(labels == i)
+        k = np.polyfit(ys, xs, 1)[0]
+        angles.append(float(np.degrees(np.arctan(k))))
+        weights.append(len(ys))
+    if not angles:
+        return None
+    order = np.argsort(angles)  # ponderirani medijan: otporan na pokoju krivo izmjerenu crtu
+    cum = np.cumsum(np.array(weights)[order])
+    return angles[order[np.searchsorted(cum, cum[-1] / 2)]]
+
+
+def deshear(gray: np.ndarray) -> tuple[np.ndarray, float]:
+    """Učini okomite crte tablice okomitima, a retke ostavi vodoravnima. Vraća (slika, nagib u °)."""
+    angle = detect_shear(gray)
+    if angle is None or abs(angle) < 0.1 or abs(angle) > 5:
+        return gray, 0.0
+    h, w = gray.shape
+    k = np.tan(np.radians(angle))
+    # x' = x - k * (y - h/2): sredina stranice ostaje na mjestu
+    m = np.float32([[1, -k, k * h / 2], [0, 1, 0]])
+    out = cv2.warpAffine(gray, m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=255)
+    log.info("Izravnavanje okomitih crta: %.2f°", angle)
+    return out, angle

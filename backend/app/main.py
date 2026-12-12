@@ -47,14 +47,30 @@ def health():
     return {"status": "ok"}
 
 
-async def _process(doc_dir: Path, filename: str, settings: OcrSettings) -> dict:
+# Napredak obrade u tijeku: oznaka posla (zadaje preglednik) -> {"done": stranice gotove, "total": ukupno}
+PROGRESS: dict[str, dict] = {}
+
+
+@app.get("/api/progress/{job}")
+def get_progress(job: str):
+    return PROGRESS.get(job, {"done": 0, "total": 0})
+
+
+async def _process(doc_dir: Path, filename: str, settings: OcrSettings, job: str | None = None) -> dict:
     """Obradi original.pdf iz mape dokumenta i spremi result.json."""
     started = time.perf_counter()
+
+    def on_progress(done: int, total: int):
+        if job:
+            PROGRESS[job] = {"done": done, "total": total}
+
     try:
-        pages = await run_in_threadpool(process_pdf, doc_dir / "original.pdf", doc_dir, settings)
+        pages = await run_in_threadpool(process_pdf, doc_dir / "original.pdf", doc_dir, settings, on_progress)
     except Exception as e:  # noqa: BLE001
         logging.exception("Obrada nije uspjela")
         raise HTTPException(422, f"Obrada PDF-a nije uspjela: {e}")
+    finally:
+        PROGRESS.pop(job or "", None)
 
     doc_id = doc_dir.name
     version = int(time.time() * 1000)  # da preglednik ne prikaže staru sliku iz cachea
@@ -85,7 +101,7 @@ def default_settings():
 
 
 @app.post("/api/documents")
-async def upload_document(file: UploadFile, settings: str | None = Form(None)):
+async def upload_document(file: UploadFile, settings: str | None = Form(None), job: str | None = Form(None)):
     ocr_settings = _parse_settings(settings)
     data = await file.read()
     if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
@@ -97,15 +113,15 @@ async def upload_document(file: UploadFile, settings: str | None = Form(None)):
     doc_dir = DOCS_DIR / doc_id
     doc_dir.mkdir(parents=True)
     (doc_dir / "original.pdf").write_bytes(data)
-    return await _process(doc_dir, file.filename or "dokument.pdf", ocr_settings)
+    return await _process(doc_dir, file.filename or "dokument.pdf", ocr_settings, job)
 
 
 @app.post("/api/documents/{doc_id}/reprocess")
-async def reprocess_document(doc_id: str, settings: OcrSettings):
+async def reprocess_document(doc_id: str, settings: OcrSettings, job: str | None = None):
     """Ponovno obradi već učitani PDF s drugim postavkama (bez ponovnog uploada)."""
     doc_dir = _doc_dir(doc_id)
     previous = json.loads((doc_dir / "result.json").read_text(encoding="utf-8"))
-    return await _process(doc_dir, previous.get("filename", "dokument.pdf"), settings)
+    return await _process(doc_dir, previous.get("filename", "dokument.pdf"), settings, job)
 
 
 # ---------------------------------------------------------------------------
