@@ -96,7 +96,8 @@ function ReviewForm({ w }) {
   const keys = FIELDS.map((f) => f.key).filter((k) => k in (w.template?.fields || {}) || k in p.values)
   return (
     <div className="panel-section">
-      <h3>{w.editingId ? 'Uredi stavku' : 'Pregledaj stavku'} <small>(str. {p.page + 1})</small></h3>
+      <h3>{w.editingId ? 'Uredi stavku' : 'Pregledaj stavku'} <small>(str. {p.page + 1})</small>
+        {w.reading && <small className="reading"> · čitam polja…</small>}</h3>
       <p className="hint">
         {w.correcting
           ? 'Klikni polje, pa okvir(e) na dokumentu. Tekst možeš i upisati ručno.'
@@ -126,7 +127,7 @@ function ReviewForm({ w }) {
         </div>
       )}
       <div className="row">
-        <button type="button" className="primary" onClick={w.confirmItem}>{w.editingId ? 'Spremi izmjene' : 'Dodaj'}</button>
+        <button type="button" className="primary" onClick={w.confirmItem} disabled={w.reading}>{w.editingId ? 'Spremi izmjene' : 'Dodaj'}</button>
         <button type="button" className={w.correcting ? 'on' : ''}
           onClick={() => { w.setCorrecting(!w.correcting); w.setActiveField(null); w.setDrawMode(false) }}>
           Ispravi

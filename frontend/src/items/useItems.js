@@ -32,6 +32,7 @@ export default function useItems(doc, notify) {
   const [editingId, setEditingId] = useState(null)
   const [notice, setNotice] = useState(null)
   const [editingTemplateId, setEditingTemplateId] = useState(null)
+  const [reading, setReading] = useState(false) // ponovno čitanje polja u tijeku
   const loadedFor = useRef(null)
 
   const template = useMemo(() => templates.find((t) => t.id === templateId) || null, [templates, templateId])
@@ -157,8 +158,31 @@ export default function useItems(doc, notify) {
     setTemplateId(id || null)
   }
 
+  /**
+   * Polja stavke se ponovno pročitaju iz izreza slike (preciznije od OCR-a cijele stranice,
+   * npr. količina u kružiću). Sidro se ne čita ponovno, ono je već pronađeno.
+   */
+  async function rereadFields(p, onlyField) {
+    const fields = Object.fromEntries(Object.entries(p.regions)
+      .filter(([k, r]) => r.length && (onlyField ? k === onlyField : k !== template?.anchor_field)))
+    if (!Object.keys(fields).length) return
+    setReading(true)
+    try {
+      const { values } = await api.readFields(doc.id, p.page, fields)
+      if (!values) return
+      // samo ako je u međuvremenu ostala ista stavka otvorena
+      setProposal((cur) => (cur && cur.anchor.bbox === p.anchor.bbox ? { ...cur, values: { ...cur.values, ...values } } : cur))
+    } catch (e) {
+      notify(e.message)
+    } finally {
+      setReading(false)
+    }
+  }
+
   function proposeAt(pageIndex, word) {
-    setProposal(applyTemplate(doc, template, pageIndex, word))
+    const p = applyTemplate(doc, template, pageIndex, word)
+    setProposal(p)
+    rereadFields(p)
     setEditingId(null)
     setCorrecting(false)
     setActiveField(null)
@@ -269,7 +293,9 @@ export default function useItems(doc, notify) {
       const words = pageWords(doc.pages[pageIndex])
       setProposal((p) => {
         const regions = toggleRegion(p.regions, activeField, bbox)
-        return { ...p, regions, values: { ...p.values, [activeField]: textInRegions(words, regions[activeField]) } }
+        const next = { ...p, regions, values: { ...p.values, [activeField]: textInRegions(words, regions[activeField]) } }
+        setTimeout(() => rereadFields(next, activeField), 0)
+        return next
       })
       return true
     }
@@ -290,7 +316,7 @@ export default function useItems(doc, notify) {
   }, [doc, draft])
 
   return {
-    anchorAcc, anchorLabel, editingTemplateId, startEditTemplate, deleteTemplate,
+    reading, anchorAcc, anchorLabel, editingTemplateId, startEditTemplate, deleteTemplate,
     templates, template, templateId, selectTemplate, mode, draft, setDraft, draftValues, activeField, setActiveField,
     drawMode, setDrawMode, correcting, setCorrecting, items, cursor, proposal, editingId, notice, setNotice,
     startMapping, clearDraftField, saveTemplate, nextItem, startPickAnchor, confirmItem, skipItem, cancelReview,

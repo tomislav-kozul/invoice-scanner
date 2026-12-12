@@ -8,6 +8,7 @@ import time
 import uuid
 from pathlib import Path
 
+import cv2
 from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
@@ -16,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from .pipeline.extract import process_pdf
+from .pipeline.fieldocr import read_fields
 from .pipeline.settings import OcrSettings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -180,6 +182,26 @@ def save_items(doc_id: str, payload: dict):
     path = _doc_dir(doc_id) / "items.json"
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"ok": True}
+
+
+class ReadFieldsRequest(BaseModel):
+    page: int
+    fields: dict[str, list[list[float]]]   # polje -> okviri (normalizirano 0-1)
+
+
+@app.post("/api/documents/{doc_id}/read-fields")
+async def read_item_fields(doc_id: str, req: ReadFieldsRequest):
+    """Ponovno pročitaj samo okvire polja jedne stavke (preciznije od OCR-a cijele stranice)."""
+    doc_dir = _doc_dir(doc_id)
+    result = json.loads((doc_dir / "result.json").read_text(encoding="utf-8"))
+    if not 0 <= req.page < len(result["pages"]):
+        raise HTTPException(404, "Stranica ne postoji")
+    page = result["pages"][req.page]
+    if page["source"] != "ocr":
+        return {"values": None}  # tekstualni PDF: tekst iz PDF-a je već točan
+    img = cv2.imread(str(doc_dir / f"page-{req.page}.jpg"), cv2.IMREAD_GRAYSCALE)
+    values = await run_in_threadpool(read_fields, img, req.fields, page.get("words", []))
+    return {"values": values}
 
 
 @app.get("/api/documents/{doc_id}")

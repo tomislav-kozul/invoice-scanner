@@ -74,3 +74,4 @@ h1 { font-size: 20px; margin: 0; }
 .sticky-hint { position: sticky; top: 0; z-index: 10; }
 .start-over { margin-bottom: 8px; padding: 4px 10px; cursor: pointer; }
 .side button.danger-btn { background: #c62828; color: white; border: 1px solid #c62828; border-radius: 4px; margin-top: 8px; }
+.reading { color: #b26a00; font-weight: normal; }
