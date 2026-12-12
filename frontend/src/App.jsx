@@ -52,6 +52,33 @@ function ProgressBar({ progress }) {
   )
 }
 
+/** Ručka između stupaca: povlačenjem ulijevo stupac desno od nje postaje širi. */
+function Resizer({ width, onChange, min = 200, max = 900 }) {
+  function start(e) {
+    e.preventDefault()
+    const x0 = e.clientX
+    const move = (ev) => onChange(Math.min(max, Math.max(min, width + (x0 - ev.clientX))))
+    const up = () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      document.body.classList.remove('resizing')
+    }
+    document.body.classList.add('resizing')
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
+  return <div className="resizer" onMouseDown={start} title="Povuci za promjenu širine" />
+}
+
+/** Vrijednost koja se pamti u pregledniku (širine stupaca, skriven popis). */
+function useStored(key, initial) {
+  const [v, setV] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(key)) ?? initial } catch { return initial }
+  })
+  useEffect(() => localStorage.setItem(key, JSON.stringify(v)), [key, v])
+  return [v, setV]
+}
+
 export default function App() {
   const [doc, setDoc] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -59,6 +86,9 @@ export default function App() {
   const [error, setError] = useState(null)
   const [toast, setToast] = useState(null)
   const [settings, setSettings] = useState(loadSettings)
+  const [panelW, setPanelW] = useStored('panelWidth', 360)   // zaglavlje + predložak stavki
+  const [listW, setListW] = useStored('listWidth', 260)      // popis dodanih stavki
+  const [showList, setShowList] = useStored('showList', true)
 
   // postavke se pamte u pregledniku
   useEffect(() => localStorage.setItem('ocrSettings', JSON.stringify(settings)), [settings])
@@ -169,8 +199,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <ItemsList w={w} />
+    <div className="app" style={{ gridTemplateColumns: `minmax(0, 1fr) 14px ${panelW}px 14px ${showList ? `${listW}px` : '34px'}` }}>
       <main>
       <header>
         <h1>Invoice Scanner</h1>
@@ -204,7 +233,10 @@ export default function App() {
           drawMode={w.drawMode} onDraw={(pi, bbox) => w.handleRegion(pi, bbox)} />
       ))}
       </main>
+      <Resizer width={panelW} onChange={setPanelW} min={280} />
       <ItemPanel w={w} hasDoc={!!doc} header={<HeaderPanel w={w} hasDoc={!!doc} />} />
+      {showList ? <Resizer width={listW} onChange={setListW} min={180} /> : <div />}
+      <ItemsList w={w} visible={showList} onToggle={() => setShowList(!showList)} />
 
       {toast && <div className="toast">{toast}</div>}
     </div>

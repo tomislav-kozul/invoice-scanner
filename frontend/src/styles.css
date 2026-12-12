@@ -1,5 +1,5 @@
 body { margin: 0; font-family: system-ui, sans-serif; background: #f2f2f2; }
-.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 360px; gap: 14px; padding: 12px; }
+.app { display: grid; gap: 0; padding: 12px; }
 main { min-width: 0; }
 .side { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow: auto;
   background: white; border: 1px solid #ddd; border-radius: 6px; padding: 10px; font-size: 14px; }
@@ -105,7 +105,7 @@ kbd { font: 11px monospace; padding: 0 4px; border: 1px solid currentColor; bord
 .progress-track { height: 10px; background: #e8ebf5; border-radius: 5px; overflow: hidden; }
 .progress-fill { height: 100%; background: #4363d8; transition: width 0.5s ease; }
 /* velike sekcije desnog panela: Zaglavlje, Stavke */
-.side .big-title { font-size: 19px; margin: 4px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #222; display: flex; align-items: baseline; gap: 8px; }
+.side .big-title { font-size: 19px; margin: 4px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #c8c8c8; display: flex; align-items: baseline; gap: 8px; }
 .side .big-title small { font-size: 13px; color: #888; font-weight: normal; }
 .big-section { margin-bottom: 16px; }
 .ok-badge { font-size: 13px; color: #2a7; font-weight: 600; }
@@ -115,3 +115,13 @@ kbd { font: 11px monospace; padding: 0 4px; border: 1px solid currentColor; bord
 .export-btn:hover { background: #24803f; }
 .export-btn.disabled { background: #bbb; pointer-events: none; }
 h1, .upload { white-space: nowrap; }
+/* ručke za širinu stupaca i skriveni popis stavki */
+.resizer { cursor: col-resize; align-self: stretch; position: relative; }
+.resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; border-radius: 1px; }
+.resizer:hover::after, body.resizing .resizer::after { background: #4363d8; }
+body.resizing { cursor: col-resize; user-select: none; }
+.list-head { display: flex; justify-content: space-between; align-items: baseline; }
+.list-head .link { font-size: 12px; font-weight: normal; }
+.list-collapsed { cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 4px; color: #4363d8; }
+.list-collapsed .vertical { writing-mode: vertical-rl; font-weight: 600; white-space: nowrap; }
+main > header { flex-wrap: wrap; row-gap: 8px; }

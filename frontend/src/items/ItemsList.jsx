@@ -1,8 +1,18 @@
-// Lijevi popis dodanih stavki. Klik na stavku je otvara za uređivanje.
-export default function ItemsList({ w }) {
+// Popis dodanih stavki (skroz desno). Klik na stavku je otvara za uređivanje. Može se sakriti.
+export default function ItemsList({ w, visible, onToggle }) {
+  if (!visible) {
+    return (
+      <aside className="side list-collapsed" onClick={onToggle} title="Prikaži popis stavki">
+        <span>◀</span>
+        <span className="vertical">Stavke ({w.items.length})</span>
+      </aside>
+    )
+  }
   return (
     <aside className="side left">
-      <h3>Stavke ({w.items.length})</h3>
+      <h3 className="list-head">Stavke ({w.items.length})
+        <button type="button" className="link" onClick={onToggle} title="Sakrij popis stavki">sakrij ▶</button>
+      </h3>
       {w.items.length === 0 && <p className="hint">Još nema dodanih stavki.</p>}
       <ol className="items">
         {w.items.map((it, i) => (
