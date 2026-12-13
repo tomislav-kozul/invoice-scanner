@@ -277,3 +277,5 @@ span.chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; p
 /* gornji redak kod scrollanja ostaje na istom razmaku od vrha kao bočni paneli */
 .doc-toolbar { top: 0; margin-top: -14px; padding-top: 14px; }
 .side { top: 14px; max-height: calc(100vh - 28px); } .app-nav:not(.collapsed), .app-nav.collapsed { height: calc(100vh - 28px); }
+/* paneli nikad viši od prozora (uključujući padding i rub), pa sticky drži i imaju svoj scroll */
+.side { box-sizing: border-box; max-height: calc(100vh - 28px); overflow-y: auto; overscroll-behavior: contain; }
