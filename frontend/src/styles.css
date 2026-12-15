@@ -35,7 +35,9 @@ button.link.danger { color: #b00; text-decoration: none; margin-left: auto; }
 .item-nums { display: flex; flex-wrap: wrap; gap: 8px; color: #666; font-size: 12px; }
 .page-canvas.dim .block { opacity: 0.45; }
 .field-box { position: absolute; border: 3px solid; border-radius: 2px; pointer-events: none; margin: -4px; padding: 1px; box-sizing: content-box; }
-.field-label { position: absolute; top: -18px; left: -3px; color: white; font-size: 11px; padding: 1px 4px; border-radius: 3px; white-space: nowrap; }
+.field-label { position: absolute; top: -18px; left: -3px; color: white; font-size: 11px; padding: 1px 4px; border-radius: 3px; white-space: nowrap; visibility: hidden; }
+.field-box.hover { z-index: 6; }
+.field-box.hover .field-label { visibility: visible; }
 .done-mark { position: absolute; pointer-events: none; display: flex; align-items: center; justify-content: flex-start;
   margin-left: -26px; color: #1a9e3a; font-weight: bold; font-size: 18px; }
 .draw-layer { position: absolute; inset: 0; cursor: crosshair; z-index: 5; }

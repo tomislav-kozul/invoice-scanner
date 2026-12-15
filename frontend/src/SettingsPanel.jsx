@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS = {
   min_conf: 0,
   deshear: true,
   remove_lines: true,
+  color_invoice: false,
   split_at_lines: true,
   psm: 3,
   dpi: 400,
@@ -64,6 +65,9 @@ export default function SettingsPanel({ settings, onChange, onReprocess, canRepr
 
       <Check label="Izravnaj okomite crte" checked={settings.deshear ?? true} onChange={(v) => set('deshear', v)}
         info="Kad papir u skeneru prokliže, retci su ravni, a okomite crte tablice nagnute. Ovo ih izravna, pa okviri polja bolje pogađaju stupce. Obično poravnanje redaka radi uvijek." />
+
+      <Check label="Račun u boji" checked={settings.color_invoice ?? false} onChange={(v) => set('color_invoice', v)}
+        info="Uključi samo za račune skenirane u boji, s markerom ili kemijskom u boji. Prije čitanja se boje neutraliziraju: marker nestane, tekst ispod njega postane crn, a rukom nacrtani kružići oko brojeva se obrišu. Slika stranice se prikazuje očišćena. Za čiste crno-bijele originale ostavi isključeno." />
 
       <Check label="Popravi brojeve" checked={settings.fix_numbers} onChange={(v) => set('fix_numbers', v)}
         info="U iznosima i datumima (riječi koje su većinom znamenke i imaju točku ili zarez) slova koja liče na znamenke zamijeni znamenkama: B→8, O→0, l→1. Šifre i lotovi se ne diraju." />

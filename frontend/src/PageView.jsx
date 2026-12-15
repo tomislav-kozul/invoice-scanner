@@ -16,6 +16,16 @@ const pos = ([x0, y0, x1, y1]) => ({
 export default function PageView({ page, onBlockClick, overlays = [], marks = [], done = [], completed, dimBlocks, drawMode, onDraw }) {
   const canvasRef = useRef(null)
   const [drag, setDrag] = useState(null)
+  // labela polja vidljiva samo dok je miš iznad okvira; okviri ostaju pointer-events:none
+  // da klik i dalje pada na OCR blokove ispod, pa hover računamo iz pozicije miša
+  const [hover, setHover] = useState(-1)
+  function onCanvasMove(e) {
+    if (!overlays.length) return
+    const [x, y] = point(e)
+    let hit = -1
+    overlays.forEach((o, i) => { const [x0, y0, x1, y1] = o.bbox; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) hit = i })
+    if (hit !== hover) setHover(hit)
+  }
 
   function point(e) {
     const r = canvasRef.current.getBoundingClientRect()
@@ -33,7 +43,8 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
         {' '}· {page.blocks.length} blokova
         {completed && <span className="page-done"> · <Icon name="check" size={13} /> sve stavke dodane</span>}
       </div>
-      <div className={`page-canvas${dimBlocks ? ' dim' : ''}`} ref={canvasRef}>
+      <div className={`page-canvas${dimBlocks ? ' dim' : ''}`} ref={canvasRef}
+        onMouseMove={onCanvasMove} onMouseLeave={() => setHover(-1)}>
         <img src={page.image_url} alt={`Stranica ${page.index + 1}`} draggable={false} />
         {/* OCR okviri su diskretno sivi; boje su rezervirane za polja zaglavlja i stavki */}
         {page.blocks.map((b) => (
@@ -55,7 +66,7 @@ export default function PageView({ page, onBlockClick, overlays = [], marks = []
         ))}
 
         {overlays.map((o, i) => (
-          <div key={`o${i}`} id={o.id} className="field-box" style={{ ...pos(o.bbox), borderColor: o.color, background: o.color + '26' }}>
+          <div key={`o${i}`} id={o.id} className={i === hover ? 'field-box hover' : 'field-box'} style={{ ...pos(o.bbox), borderColor: o.color, background: o.color + '26' }}>
             <span className="field-label" style={{ background: o.color }}>{o.label}</span>
           </div>
         ))}

@@ -11,6 +11,10 @@ class OcrSettings(BaseModel):
     min_conf: int = Field(0, ge=0, le=100)
     # Izravnaj okomite crte tablice (kad je papir u skeneru proklizao, pa su crte nagnute, a retci ravni).
     deshear: bool = True
+    # Račun u boji (sken s markerom ili kemijskom u boji): prije čitanja se boje neutraliziraju,
+    # tekst koji je bio ispod markera se zatamni, a rukom nacrtani kružići oko brojeva obrišu.
+    # Isključeno: čisti crno-bijeli originali se čitaju bez te obrade.
+    color_invoice: bool = False
     # Prije OCR-a obriši linije tablica (crte kroz brojeve zbunjuju OCR).
     remove_lines: bool = True
     # Kako Tesseract čita stranicu:

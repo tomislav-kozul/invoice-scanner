@@ -11,6 +11,7 @@ import pdfplumber
 import pypdfium2 as pdfium
 import pytesseract
 
+from .annotations import clean_scan
 from .cleanup import LineSplitter, fix_number, remove_table_lines
 from .deskew import deshear, straighten
 from .grouping import group_words
@@ -25,10 +26,11 @@ MIN_TEXT_CHARS = 20    # ako PDF stranica ima manje znakova od ovoga, tretira se
 JUNK_CONF = 30         # OCR "riječi" bez slova/brojeva s manjom pouzdanošću su šum (crtice, mrlje)
 
 
-def _render(pdf: pdfium.PdfDocument, index: int, dpi: int) -> np.ndarray:
+def _render(pdf: pdfium.PdfDocument, index: int, dpi: int, colour: bool = False) -> np.ndarray:
+    """Slika stranice: sivo, ili RGB (colour=True) kad treba prepoznati marker po boji."""
     page = pdf[index]
-    bitmap = page.render(scale=dpi / 72, grayscale=True)
-    img = np.array(bitmap.to_pil().convert("L"))
+    bitmap = page.render(scale=dpi / 72, grayscale=not colour)
+    img = np.array(bitmap.to_pil().convert("RGB" if colour else "L"))
     page.close()
     return img
 
@@ -85,7 +87,10 @@ def process_pdf(pdf_path: Path, out_dir: Path, settings: OcrSettings | None = No
                 words = _words_from_pdf_text(plumber_page, w, h)
                 source, rotation, shear = "text", 0.0, 0.0
             else:
-                img = _render(pdf, i, s.dpi)
+                if s.color_invoice:
+                    img = clean_scan(_render(pdf, i, s.dpi, colour=True))  # bez boja, markera i kružića
+                else:
+                    img = _render(pdf, i, s.dpi)
                 img, rotation = straighten(img)
                 shear = 0.0
                 if s.deshear:

@@ -17,6 +17,7 @@ function loadSettings() {
     const saved = JSON.parse(localStorage.getItem('ocrSettings') || '{}')
     // nova zadana vrijednost (npr. 400 DPI) vrijedi i za one koji su postavke već spremili
     if (Number(localStorage.getItem('ocrSettingsVersion')) !== SETTINGS_VERSION) delete saved.dpi
+    delete saved.remove_marks // stara postavka, zamijenjena s "Račun u boji" (color_invoice)
     return { ...DEFAULT_SETTINGS, ...saved }
   } catch {
     return DEFAULT_SETTINGS
